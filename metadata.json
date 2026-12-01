@@ -1,0 +1,6 @@
+{
+  "name": "Suivi VRD Atalayoun — Elite Études",
+  "description": "Application de suivi des travaux VRD (Voirie et Réseaux Divers) pour la Cité d'Atalayoun, Marché N°12/MM/26 – Nador.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
