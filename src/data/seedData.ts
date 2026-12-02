@@ -12,7 +12,12 @@ import {
   VRDProjectState,
 } from '../types/vrd';
 import { addDaysISO, getTodayISO } from '../lib/formatters';
-import { autoGenerateScheduleDates, syncRealizedFromValidatedAttachements } from '../lib/calculations';
+import {
+  autoGenerateScheduleDates,
+  syncAttachementsAndArticlesWithJournal,
+  syncRealizedFromValidatedAttachements,
+} from '../lib/calculations';
+import { createDefaultReferenceLists } from './journalDefaults';
 
 function createFieldSnapshotDataUrl(title: string, zone: string, accent: string): string {
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="640" height="420" viewBox="0 0 640 420">
@@ -207,12 +212,21 @@ export function createSeedProjectState(): VRDProjectState {
 
   const settings: ProjectSettings = {
     officeName: 'Elite Études',
+    betSuiviName: 'ELITE ENGINEERING',
     projectName:
-      "TRAVAUX D'ACHÈVEMENT ET D'AMÉNAGEMENT DES RÉSEAUX VRD DE LA CITÉ D'ATALAYOUN – Province de Nador",
+      "Travaux d'achèvement et d'aménagement des réseaux VRD de la Cité d'Atalayoun – Province de Nador",
     marcheNo: 'Marché N°12/MM/26',
     aoRef: 'AO ouvert 08/AO/MM/26',
-    maitreOuvrage: 'MARCHICA MED S.A – Nador',
-    entreprise: 'TAFILALET TRAVAUX S.A.R.L',
+    maitreOuvrage: 'MARCHICA MED S.A',
+    entreprise: 'TAFILALET TRAVAUX S.A.R.L.',
+    subcontractors: [
+      'TAFILALET TRAVAUX S.A.R.L.',
+      'Sous-traitant Réseaux Secs / Élec',
+      'Sous-traitant Enrobés / Pavage',
+      'Laboratoire / Topographe',
+    ],
+    users: ['MOHAMED JALI', 'Technicien BET Elite', 'Conducteur Travaux Tafilalet'],
+    defaultAuthor: 'MOHAMED JALI',
     osDate,
     durationMonths: 16,
     tvaRate: 0.2,
@@ -222,7 +236,7 @@ export function createSeedProjectState(): VRDProjectState {
     cautionDefinitive: '3% du montant initial du marché (à constituer sous 30 jours)',
     delaiGarantieMonths: 12,
     intervenants: {
-      bet: 'Elite Études (Maîtrise d’œuvre / Suivi & Contrôle VRD)',
+      bet: 'ELITE ENGINEERING (Maîtrise d’œuvre / Suivi & Contrôle VRD)',
       concessionnaires: 'ONEE Branche Eau / ONEE Branche Électricité / Opérateurs Télécom',
       topographe: 'Cabinet Topographique Agréé IGT – Nador',
       laboratoire: 'Laboratoire Public d’Essais et d’Études (LPEE / Laboratoire agréé)',
@@ -326,13 +340,53 @@ export function createSeedProjectState(): VRDProjectState {
   const journal: JournalEntry[] = [
     {
       id: 'j-1',
+      reportNo: 'RJ-003',
       date: addDaysISO(today, -1),
+      status: 'finalise',
       weather: 'ensoleille',
+      temperatureC: 24,
+      maitreOuvrage: 'MARCHICA MED S.A',
+      betSuivi: 'ELITE ENGINEERING',
+      entreprise: 'TAFILALET TRAVAUX S.A.R.L.',
+      author: 'MOHAMED JALI',
+      staffLines: [
+        { id: 'st-1-1', category: 'Chef de chantier', entreprise: 'TAFILALET TRAVAUX S.A.R.L.', count: 1, observation: '' },
+        { id: 'st-1-2', category: "Chef d'équipe", entreprise: 'TAFILALET TRAVAUX S.A.R.L.', count: 2, observation: 'Équipe assainissement & AEP' },
+        { id: 'st-1-3', category: 'Canalisateur', entreprise: 'TAFILALET TRAVAUX S.A.R.L.', count: 8, observation: 'Pose DN400 & AEP DN160' },
+        { id: 'st-1-4', category: 'Coffreur', entreprise: 'TAFILALET TRAVAUX S.A.R.L.', count: 4, observation: 'Regards R17-R18' },
+        { id: 'st-1-5', category: 'Ferrailleur', entreprise: 'TAFILALET TRAVAUX S.A.R.L.', count: 3, observation: '' },
+        { id: 'st-1-6', category: "Conducteur d'engins", entreprise: 'TAFILALET TRAVAUX S.A.R.L.', count: 4, observation: '' },
+        { id: 'st-1-7', category: 'Chauffeur camion', entreprise: 'TAFILALET TRAVAUX S.A.R.L.', count: 4, observation: '' },
+        { id: 'st-1-8', category: 'Manœuvre', entreprise: 'TAFILALET TRAVAUX S.A.R.L.', count: 12, observation: '' },
+      ],
+      equipmentLines: [
+        { id: 'eq-1-1', equipment: 'Pelle sur chenilles', entreprise: 'TAFILALET TRAVAUX S.A.R.L.', count: 2, observation: 'CAT 320' },
+        { id: 'eq-1-2', equipment: 'Niveleuse', entreprise: 'TAFILALET TRAVAUX S.A.R.L.', count: 1, observation: 'Voie 6-5' },
+        { id: 'eq-1-3', equipment: 'Compacteur à bille', entreprise: 'TAFILALET TRAVAUX S.A.R.L.', count: 1, observation: 'BW213' },
+        { id: 'eq-1-4', equipment: 'Camion benne', entreprise: 'TAFILALET TRAVAUX S.A.R.L.', count: 4, observation: '15T' },
+      ],
+      workLines: [
+        { id: 'wk-1-1', articleId: 'art-9-2', location: 'Collecteur Principal EU/EP', pkStart: '0+255', pkEnd: '0+340', qty: 85, observation: 'En cours' },
+        { id: 'wk-1-2', articleId: 'art-10-1', location: 'Collecteur Principal EU/EP', pkStart: 'R17', pkEnd: 'R18', qty: 2, observation: 'En cours' },
+        { id: 'wk-1-3', articleId: 'art-20-1', location: 'Boucle AEP Nord', pkStart: '0+120', pkEnd: '0+165', qty: 45, observation: 'En cours' },
+      ],
+      controlLines: [
+        { id: 'ct-1-1', nature: 'Contrôle topographique (implantation / nivellement)', location: 'Collecteur Principal EU/EP', pvRef: 'PV-TOPO-19', performedBy: 'topographe', result: 'conforme' },
+        { id: 'ct-1-2', nature: 'Réception fond de fouille', location: 'Boucle AEP Nord', pvRef: 'REC-FF-14', performedBy: 'bet_elite', result: 'conforme' },
+      ],
+      generalObservations:
+        "Présence d'un câble MT non signalé au PK 0+340 nécessitant sondage manuel.\nInstruction donnée à l'entreprise : Arrêt du terrassement mécanique au PK 0+340 jusqu'à repérage contradictoire avec ONEE Électricité.",
+      visas: {
+        titulaireName: 'M. Bennani',
+        titulaireDate: addDaysISO(today, -1),
+        moaName: 'M. Karimi',
+        moaDate: addDaysISO(today, -1),
+      },
       workersCount: 38,
-      equipment: '2 Pelles hydrauliques CAT 320, 1 Niveleuse, 1 Compacteur BW213, 4 Camions 15T',
+      equipment: '2 Pelle sur chenilles, 1 Niveleuse, 1 Compacteur à bille, 4 Camion benne',
       articleIds: ['art-9-2', 'art-10-1', 'art-20-1'],
       worksSummary:
-        "Pose de 85 ml de canalisation DN400 sur l'axe principal EP, coffrage et ferraillage de 2 regards de visite R17-R18, et ouverture de 120 ml de tranchée AEP DN160.",
+        "Pose de 85 ml de canalisation DN400 sur l'axe principal EP, coffrage et ferraillage de 2 regards de visite R17-R18, et ouverture de 45 ml de conduite AEP DN160.",
       issues: 'Présence d’un câble MT non signalé au PK 0+340 nécessitant sondage manuel.',
       instructions:
         'Arrêt du terrassement mécanique au PK 0+340 jusqu’à repérage contradictoire avec ONEE Électricité.',
@@ -345,6 +399,7 @@ export function createSeedProjectState(): VRDProjectState {
             '#0d9488'
           ),
           caption: 'Pose canalisation EP DN400 et repérage câble MT au PK 0+340',
+          location: 'Collecteur Principal EU/EP',
           geo: '35.1978° N, 2.8935° W',
         },
       ],
@@ -352,13 +407,48 @@ export function createSeedProjectState(): VRDProjectState {
     },
     {
       id: 'j-2',
+      reportNo: 'RJ-002',
       date: addDaysISO(today, -3),
+      status: 'signe',
       weather: 'vent_fort',
+      temperatureC: 27,
+      maitreOuvrage: 'MARCHICA MED S.A',
+      betSuivi: 'ELITE ENGINEERING',
+      entreprise: 'TAFILALET TRAVAUX S.A.R.L.',
+      author: 'MOHAMED JALI',
+      staffLines: [
+        { id: 'st-2-1', category: 'Chef de chantier', entreprise: 'TAFILALET TRAVAUX S.A.R.L.', count: 1, observation: '' },
+        { id: 'st-2-2', category: 'Maçon', entreprise: 'TAFILALET TRAVAUX S.A.R.L.', count: 6, observation: 'Montage gabions' },
+        { id: 'st-2-3', category: "Conducteur d'engins", entreprise: 'TAFILALET TRAVAUX S.A.R.L.', count: 4, observation: '' },
+        { id: 'st-2-4', category: 'Chauffeur camion', entreprise: 'TAFILALET TRAVAUX S.A.R.L.', count: 5, observation: '' },
+        { id: 'st-2-5', category: 'Manœuvre', entreprise: 'TAFILALET TRAVAUX S.A.R.L.', count: 18, observation: '' },
+      ],
+      equipmentLines: [
+        { id: 'eq-2-1', equipment: 'Pelle sur chenilles', entreprise: 'TAFILALET TRAVAUX S.A.R.L.', count: 2, observation: '' },
+        { id: 'eq-2-2', equipment: 'Chargeuse', entreprise: 'TAFILALET TRAVAUX S.A.R.L.', count: 1, observation: '' },
+        { id: 'eq-2-3', equipment: 'Camion-citerne', entreprise: 'TAFILALET TRAVAUX S.A.R.L.', count: 1, observation: 'Arrosage plateforme' },
+        { id: 'eq-2-4', equipment: 'Compacteur à bille', entreprise: 'TAFILALET TRAVAUX S.A.R.L.', count: 1, observation: '' },
+      ],
+      workLines: [
+        { id: 'wk-2-1', articleId: 'art-2-2', location: 'Esplanade Sud', pkStart: '0+000', pkEnd: '0+180', qty: 180, observation: 'Achevé' },
+        { id: 'wk-2-2', articleId: 'art-42', location: 'Protection Berges Lagune', pkStart: '0+050', pkEnd: '0+120', qty: 45, observation: 'En cours' },
+      ],
+      controlLines: [
+        { id: 'ct-2-1', nature: 'Proctor modifié', location: 'Esplanade Sud', pvRef: 'PV-LPEE-41', performedBy: 'laboratoire', result: 'conforme' },
+      ],
+      generalObservations:
+        'Intempéries : Vent fort (Chergui) ralentissant le réglage fin.\nContrôle Proctor modifié réalisé par LPEE sur la couche N°4.',
+      visas: {
+        titulaireName: 'M. Bennani',
+        titulaireDate: addDaysISO(today, -3),
+        moaName: 'M. Karimi',
+        moaDate: addDaysISO(today, -3),
+      },
       workersCount: 34,
-      equipment: '2 Pelles sur chenilles, 1 Chargeuse, 1 Dumper, 1 Camion citerne arrosage',
+      equipment: '2 Pelle sur chenilles, 1 Chargeuse, 1 Camion-citerne, 1 Compacteur à bille',
       articleIds: ['art-2-2', 'art-42'],
       worksSummary:
-        'Mise en œuvre de 420 m³ de remblais compactés sur plateforme Sud avec arrosage et montage de 65 m³ de cages gabions.',
+        'Mise en œuvre de 180 m³ de remblais compactés sur plateforme Sud avec arrosage et montage de 45 m³ de cages gabions.',
       issues: 'Vent fort (Chergui) ralentissant le réglage fin.',
       instructions: 'Contrôle Proctor modifié demandé au laboratoire sur la couche N°4.',
       photos: [
@@ -370,6 +460,7 @@ export function createSeedProjectState(): VRDProjectState {
             '#f59e0b'
           ),
           caption: 'Compactage remblais couche N°4 et montage cages gabions',
+          location: 'Esplanade Sud',
           geo: '35.1962° N, 2.8910° W',
         },
       ],
@@ -377,10 +468,45 @@ export function createSeedProjectState(): VRDProjectState {
     },
     {
       id: 'j-3',
+      reportNo: 'RJ-001',
       date: addDaysISO(today, -6),
+      status: 'signe',
       weather: 'nuageux',
+      temperatureC: 21,
+      maitreOuvrage: 'MARCHICA MED S.A',
+      betSuivi: 'ELITE ENGINEERING',
+      entreprise: 'TAFILALET TRAVAUX S.A.R.L.',
+      author: 'MOHAMED JALI',
+      staffLines: [
+        { id: 'st-3-1', category: 'Chef de chantier', entreprise: 'TAFILALET TRAVAUX S.A.R.L.', count: 1, observation: '' },
+        { id: 'st-3-2', category: 'Coffreur', entreprise: 'TAFILALET TRAVAUX S.A.R.L.', count: 8, observation: 'Regards C3-C4' },
+        { id: 'st-3-3', category: 'Ferrailleur', entreprise: 'TAFILALET TRAVAUX S.A.R.L.', count: 6, observation: '' },
+        { id: 'st-3-4', category: "Conducteur d'engins", entreprise: 'TAFILALET TRAVAUX S.A.R.L.', count: 4, observation: '' },
+        { id: 'st-3-5', category: 'Manœuvre', entreprise: 'TAFILALET TRAVAUX S.A.R.L.', count: 22, observation: '' },
+      ],
+      equipmentLines: [
+        { id: 'eq-3-1', equipment: 'Pelle sur chenilles', entreprise: 'TAFILALET TRAVAUX S.A.R.L.', count: 2, observation: '' },
+        { id: 'eq-3-2', equipment: 'Rouleau mixte', entreprise: 'TAFILALET TRAVAUX S.A.R.L.', count: 1, observation: '' },
+        { id: 'eq-3-3', equipment: 'Camion toupie', entreprise: 'TAFILALET TRAVAUX S.A.R.L.', count: 1, observation: '8 m³ béton B25' },
+      ],
+      workLines: [
+        { id: 'wk-3-1', articleId: 'art-10-2', location: 'Collecteur Principal EU/EP', pkStart: 'C3', pkEnd: 'C4', qty: 2, observation: 'Achevé' },
+        { id: 'wk-3-2', articleId: 'art-41', location: 'Voie V1', pkStart: '0+000', pkEnd: '0+150', qty: 600, observation: 'Achevé' },
+      ],
+      controlLines: [
+        { id: 'ct-3-1', nature: 'Éprouvettes béton', location: 'Collecteur Principal EU/EP', pvRef: 'PV-BET-12', performedBy: 'laboratoire', result: 'conforme' },
+        { id: 'ct-3-2', nature: 'Réception ferraillage', location: 'Collecteur Principal EU/EP', pvRef: 'REC-FER-08', performedBy: 'bet_elite', result: 'conforme' },
+      ],
+      generalObservations:
+        'Coulage béton B25 conforme avec prélèvement de 6 éprouvettes pour écrasement à 7j et 28j.',
+      visas: {
+        titulaireName: 'M. Bennani',
+        titulaireDate: addDaysISO(today, -6),
+        moaName: 'M. Karimi',
+        moaDate: addDaysISO(today, -6),
+      },
       workersCount: 41,
-      equipment: '2 Pelles, 1 Compacteur mixte, 1 Toupie béton 8m³',
+      equipment: '2 Pelle sur chenilles, 1 Rouleau mixte, 1 Camion toupie',
       articleIds: ['art-10-2', 'art-41', 'art-43'],
       worksSummary:
         'Coulage béton B25 des regards profonds C3 et C4, déroulage de 600 m² de géotextile anti-contaminant sur Voie V1.',
@@ -395,6 +521,7 @@ export function createSeedProjectState(): VRDProjectState {
             '#38bdf8'
           ),
           caption: 'Coulage regards profonds C3-C4 et pose géotextile Voie V1',
+          location: 'Voie V1',
           geo: '35.1984° N, 2.8942° W',
         },
       ],
@@ -653,16 +780,20 @@ export function createSeedProjectState(): VRDProjectState {
     { id: 'rec-8', categoryFr: 'Dossier Administratif', categoryAr: 'الملف الإداري', titleFr: 'Attachements contradictoires, Décompte Définitif & PV de Réception Provisoire', titleAr: 'الكشوفات الحضورية والحساب النهائي ومحضر الاستلام المؤقت', status: 'en_preparation', reference: 'ADM-RP-01', notes: 'Attachements 01 à 03 archivés.' },
   ];
 
+  const { attachements: syncedAttachements, articles: finalArticles } =
+    syncAttachementsAndArticlesWithJournal(syncedArticles, attachements, journal);
+
   return {
     settings,
     lots: DEFAULT_LOTS,
-    articles: syncedArticles,
-    attachements,
+    articles: finalArticles,
+    attachements: syncedAttachements,
     journal,
     labTests,
     materials,
     nonConformities,
     meetings,
     recolement,
+    referenceLists: createDefaultReferenceLists(),
   };
 }

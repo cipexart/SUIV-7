@@ -1,4 +1,5 @@
-import { Article, Attachement, Lot, ProjectSettings } from '../types/vrd';
+import * as XLSX from 'xlsx';
+import { Article, Attachement, JournalEntry, Lot, ProjectSettings } from '../types/vrd';
 import {
   computeDecompteForAttachement,
   getArticleMarketAmount,
@@ -6,6 +7,7 @@ import {
   getArticleStatus,
 } from './calculations';
 import { diffDaysISO, formatCurrencyDH, formatDateDMY, formatMoroccanNumber } from './formatters';
+import { getTranslations } from '../i18n/translations';
 
 function triggerDownload(blob: Blob, filename: string) {
   const url = URL.createObjectURL(blob);
@@ -316,6 +318,128 @@ export function compressImageFile(file: File, maxDim = 900, quality = 0.72): Pro
     reader.onerror = reject;
     reader.readAsDataURL(file);
   });
+}
+
+export function exportDailyReportToXlsx(
+  entry: JournalEntry,
+  articles: Article[],
+  settings: ProjectSettings,
+  lang: 'fr' | 'ar'
+) {
+  const tr = getTranslations(lang);
+  const artMap = new Map(articles.map((a) => [a.id, a]));
+  const totalStaff = (entry.staffLines || []).reduce((s, r) => s + (Number(r.count) || 0), 0);
+  const totalEng = (entry.equipmentLines || []).reduce((s, r) => s + (Number(r.count) || 0), 0);
+  const weatherLabel =
+    (tr.journal as Record<string, unknown>)[entry.weather]?.toString() || entry.weather;
+  const statusLabel =
+    (tr.statuses as Record<string, string>)[entry.status] || entry.status;
+
+  const rows: (string | number)[][] = [
+    [tr.journal.reportTitle],
+    [`${settings.marcheNo} – ${settings.projectName}`],
+    [],
+    [tr.journal.generalInfo.toUpperCase()],
+    [tr.journal.maitreOuvrage, entry.maitreOuvrage || settings.maitreOuvrage, tr.journal.reportNo, entry.reportNo],
+    [tr.journal.betSuivi, entry.betSuivi || settings.betSuiviName || settings.officeName, tr.app.date, formatDateDMY(entry.date)],
+    [tr.journal.entreprise, entry.entreprise || settings.entreprise, tr.journal.weather, weatherLabel],
+    [tr.journal.authorLabel, entry.author || settings.defaultAuthor || 'MOHAMED JALI', tr.journal.temperature, entry.temperatureC !== undefined ? `${entry.temperatureC} °C` : '—'],
+    [tr.app.status, statusLabel],
+    [],
+    [tr.journal.sectionStaff],
+    [tr.journal.category, tr.journal.entreprise, tr.journal.effectifCount, tr.app.notes],
+    ...(entry.staffLines || []).map((s) => [s.category, s.entreprise, s.count, s.observation || '']),
+    [tr.journal.totalRow, '', totalStaff, tr.journal.betReminder],
+    [],
+    [tr.journal.sectionEquipment],
+    [tr.journal.enginLabel, tr.journal.entreprise, tr.journal.nombreCount, tr.app.notes],
+    ...(entry.equipmentLines || []).map((e) => [e.equipment, e.entreprise, e.count, e.observation || '']),
+    [tr.journal.totalRow, '', totalEng, ''],
+    [],
+    [tr.journal.sectionWorks],
+    [
+      tr.bordereau.prixNo,
+      tr.bordereau.designation,
+      tr.bordereau.unit,
+      tr.journal.localisationLabel,
+      tr.journal.pkStart,
+      tr.journal.pkEnd,
+      tr.journal.qtyDay,
+      tr.app.notes,
+    ],
+    ...(entry.workLines || []).map((w) => {
+      const art = artMap.get(w.articleId);
+      return [
+        art?.prixNo || w.articleId,
+        art ? (lang === 'ar' ? art.designationAr : art.designationFr) : '',
+        art?.unit || '',
+        w.location || '',
+        w.pkStart || '',
+        w.pkEnd || '',
+        w.qty,
+        w.observation || '',
+      ];
+    }),
+    [],
+    [tr.journal.sectionControls],
+    [
+      tr.journal.controlNature,
+      tr.journal.controlOuvrage,
+      tr.journal.controlPvRef,
+      tr.journal.controlPerformedBy,
+      tr.journal.controlResult,
+    ],
+    ...(entry.controlLines || []).map((c) => [
+      c.nature,
+      c.location,
+      c.pvRef,
+      (tr.journal.performedByOptions as Record<string, string>)[c.performedBy] || c.performedBy,
+      (tr.statuses as Record<string, string>)[c.result] || c.result,
+    ]),
+    [],
+    [tr.journal.sectionObservations],
+    [entry.generalObservations || entry.issues || 'RAS'],
+    [],
+    [tr.journal.sectionPhotos],
+    ['#', tr.journal.photoCaption, tr.journal.localisationLabel, tr.journal.photoGps],
+    ...(entry.photos || []).map((p, i) => [
+      i + 1,
+      p.caption || '',
+      p.location || '',
+      p.geo || entry.geoLocation || '',
+    ]),
+    [],
+    [tr.journal.sectionVisas],
+    [tr.journal.visaTitulaire, entry.visas?.titulaireName || '', formatDateDMY(entry.visas?.titulaireDate)],
+    [tr.journal.visaMoa, entry.visas?.moaName || '', formatDateDMY(entry.visas?.moaDate)],
+  ];
+
+  const wb = XLSX.utils.book_new();
+  const ws = XLSX.utils.aoa_to_sheet(rows);
+  ws['!cols'] = [
+    { wch: 28 },
+    { wch: 44 },
+    { wch: 16 },
+    { wch: 24 },
+    { wch: 12 },
+    { wch: 12 },
+    { wch: 14 },
+    { wch: 26 },
+  ];
+  ws['!merges'] = [
+    { s: { r: 0, c: 0 }, e: { r: 0, c: 7 } },
+    { s: { r: 1, c: 0 }, e: { r: 1, c: 7 } },
+  ];
+
+  XLSX.utils.book_append_sheet(wb, ws, entry.reportNo || 'Rapport');
+  const wbArray = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
+  const blob = new Blob([wbArray], {
+    type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  });
+  triggerDownload(
+    blob,
+    `${entry.reportNo || 'Rapport'}_${entry.date}_${lang.toUpperCase()}.xlsx`
+  );
 }
 
 export { formatCurrencyDH };

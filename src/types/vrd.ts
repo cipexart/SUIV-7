@@ -81,21 +81,95 @@ export interface Attachement {
   status: AttachementStatus;
   lines: AttachementLine[];
   notes?: string;
+  isAutoJournalSync?: boolean;
 }
 
-export type WeatherType = 'ensoleille' | 'nuageux' | 'pluvieux' | 'vent_fort';
+export type WeatherType =
+  | 'ensoleille'
+  | 'partiellement_nuageux'
+  | 'nuageux'
+  | 'pluie_legere'
+  | 'pluie_forte'
+  | 'vent_fort'
+  | 'brouillard'
+  | 'pluvieux';
+
+export type JournalReportStatus = 'brouillon' | 'finalise' | 'signe';
+
+export type ControlPerformedBy = 'laboratoire' | 'topographe' | 'entreprise' | 'bet_elite' | 'moa';
+export type ControlResult = 'conforme' | 'non_conforme' | 'en_attente' | 'a_refaire';
+
+export interface JournalStaffLine {
+  id: string;
+  category: string;
+  entreprise: string;
+  count: number;
+  observation: string;
+}
+
+export interface JournalEquipmentLine {
+  id: string;
+  equipment: string;
+  entreprise: string;
+  count: number;
+  observation: string;
+}
+
+export interface JournalWorkLine {
+  id: string;
+  articleId: string;
+  location: string;
+  pkStart?: string;
+  pkEnd?: string;
+  qty: number;
+  observation: string;
+}
+
+export interface JournalControlLine {
+  id: string;
+  nature: string;
+  location: string;
+  pvRef: string;
+  performedBy: ControlPerformedBy;
+  result: ControlResult;
+  ncId?: string;
+}
+
+export interface JournalVisas {
+  titulaireName: string;
+  titulaireDate: string;
+  titulaireSignature?: string;
+  moaName: string;
+  moaDate: string;
+  moaSignature?: string;
+}
 
 export interface JournalPhoto {
   id: string;
   dataUrl: string;
   caption: string;
+  location?: string;
   geo?: string;
 }
 
 export interface JournalEntry {
   id: string;
-  date: string; // YYYY-MM-DD
+  reportNo: string;
+  date: string; // YYYY-MM-DD (fixed upon save)
+  status: JournalReportStatus;
   weather: WeatherType;
+  temperatureC?: number;
+  maitreOuvrage?: string;
+  betSuivi?: string;
+  entreprise?: string;
+  author?: string;
+  staffLines: JournalStaffLine[];
+  equipmentLines: JournalEquipmentLine[];
+  workLines: JournalWorkLine[];
+  controlLines: JournalControlLine[];
+  generalObservations: string;
+  visas: JournalVisas;
+  // Compatibility summary fields derived from structured sections
   workersCount: number;
   equipment: string;
   articleIds: string[];
@@ -104,6 +178,28 @@ export interface JournalEntry {
   instructions: string;
   photos: JournalPhoto[];
   geoLocation?: string;
+  updatedAt?: string;
+}
+
+export interface ReferenceListItem {
+  id: string;
+  labelFr: string;
+  labelAr: string;
+  visible: boolean;
+  order: number;
+}
+
+export type ReferenceListKey =
+  | 'staffCategories'
+  | 'equipmentTypes'
+  | 'locations'
+  | 'controlNatures';
+
+export interface ReferenceLists {
+  staffCategories: ReferenceListItem[];
+  equipmentTypes: ReferenceListItem[];
+  locations: ReferenceListItem[];
+  controlNatures: ReferenceListItem[];
 }
 
 export type LabTestType =
@@ -203,11 +299,16 @@ export interface RecolementDoc {
 export interface ProjectSettings {
   officeName: string;
   officeLogoDataUrl?: string;
+  ownerLogoDataUrl?: string;
+  betSuiviName?: string;
   projectName: string;
   marcheNo: string;
   aoRef: string;
   maitreOuvrage: string;
   entreprise: string;
+  subcontractors?: string[];
+  users?: string[];
+  defaultAuthor?: string;
   osDate: string; // YYYY-MM-DD (Commencement = OS + 1 day)
   durationMonths: number; // 16
   tvaRate: number; // 0.20
@@ -238,4 +339,5 @@ export interface VRDProjectState {
   nonConformities: NonConformity[];
   meetings: SiteMeeting[];
   recolement: RecolementDoc[];
+  referenceLists?: ReferenceLists;
 }

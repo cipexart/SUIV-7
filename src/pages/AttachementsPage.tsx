@@ -238,6 +238,7 @@ export const AttachementsPage: React.FC = () => {
               <button
                 key={att.id}
                 onClick={() => setSelectedId(att.id)}
+                title={att.isAutoJournalSync ? t.attachements.autoJournalBadge : undefined}
                 className={`px-3.5 py-2 rounded-xl text-xs font-bold border transition-colors flex items-center gap-2 ${
                   selectedAtt?.id === att.id
                     ? 'bg-[#0f2942] text-white border-[#0f2942] dark:bg-orange-600 dark:border-orange-600'
@@ -245,6 +246,9 @@ export const AttachementsPage: React.FC = () => {
                 }`}
               >
                 <span>{att.number}</span>
+                {att.isAutoJournalSync && (
+                  <span className="h-2 w-2 rounded-full bg-orange-400 shrink-0" />
+                )}
                 <span className="opacity-85 font-mono-num">{formatDateDMY(att.date)}</span>
               </button>
             ))}
@@ -271,17 +275,27 @@ export const AttachementsPage: React.FC = () => {
             <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-4">
                 <div>
-                  <div className="flex items-center gap-2.5">
+                  <div className="flex flex-wrap items-center gap-2.5">
                     <h2 className="text-base font-bold text-slate-900 dark:text-slate-100">
                       {selectedAtt.number}
                     </h2>
                     <StatusBadge status={selectedAtt.status} size="md" />
+                    {selectedAtt.isAutoJournalSync && (
+                      <span className="inline-flex items-center px-2.5 py-0.5 rounded-lg text-xs font-semibold bg-sky-50 dark:bg-sky-950/40 text-sky-800 dark:text-sky-300 border border-sky-200 dark:border-sky-800">
+                        {t.attachements.autoJournalBadge}
+                      </span>
+                    )}
                   </div>
-                  <div className="text-xs text-slate-500 dark:text-slate-400 mt-1 font-mono-num">
+                  <div className="text-xs text-slate-600 dark:text-slate-300 mt-1 font-mono-num">
                     {t.attachements.period}: {formatDateDMY(selectedAtt.periodStart)} →{' '}
                     {formatDateDMY(selectedAtt.periodEnd)} · {t.app.date}:{' '}
                     {formatDateDMY(selectedAtt.date)}
                   </div>
+                  {selectedAtt.isAutoJournalSync && (
+                    <div className="mt-2 px-3 py-2 rounded-xl bg-sky-50/80 dark:bg-sky-950/30 border border-sky-200 dark:border-sky-800/70 text-xs text-sky-900 dark:text-sky-200">
+                      {t.attachements.autoJournalHint}
+                    </div>
+                  )}
                   {selectedAtt.notes && (
                     <p className="text-xs text-slate-600 dark:text-slate-300 mt-1.5">
                       {selectedAtt.notes}

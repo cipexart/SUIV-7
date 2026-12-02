@@ -10,6 +10,7 @@ import {
 import { useProject } from '../hooks/useProject';
 import { useI18n } from '../hooks/useI18n';
 import { formatDateDMY, getTodayISO } from '../lib/formatters';
+import { normalizeWeather } from '../data/journalDefaults';
 
 interface PhotoDossierViewProps {
   onBack: () => void;
@@ -254,7 +255,10 @@ export const PhotoDossierView: React.FC<PhotoDossierViewProps> = ({ onBack }) =>
                             ·
                           </span>
                           <span className="font-medium text-slate-700">
-                            {(t.journal as Record<string, string>)[entry.weather]}
+                            {String(
+                              (t.journal as Record<string, unknown>)[normalizeWeather(entry.weather)] ||
+                                entry.weather
+                            )}
                           </span>
                           {linkedPrix && (
                             <>
@@ -311,7 +315,9 @@ export const PhotoDossierView: React.FC<PhotoDossierViewProps> = ({ onBack }) =>
                               </div>
                               <div className="pt-1.5 border-t border-slate-100 flex items-center gap-1.5 text-xs font-mono-num text-slate-700">
                                 <MapPin className="h-3.5 w-3.5 text-sky-700 shrink-0" />
-                                <span className="truncate">{gps}</span>
+                                <span className="truncate">
+                                  {ph.location ? `${ph.location} · ${gps}` : gps}
+                                </span>
                               </div>
                             </figcaption>
                           </figure>

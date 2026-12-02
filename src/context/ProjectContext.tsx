@@ -12,14 +12,20 @@ import {
   NonConformity,
   ProjectSettings,
   RecolementDoc,
+  ReferenceListItem,
+  ReferenceListKey,
   SiteMeeting,
   Theme,
   VRDProjectState,
 } from '../types/vrd';
 import { createSeedProjectState } from '../data/seedData';
 import {
+  createDefaultReferenceLists,
+  migrateProjectState,
+} from '../data/journalDefaults';
+import {
   autoGenerateScheduleDates,
-  syncRealizedFromValidatedAttachements,
+  syncAttachementsAndArticlesWithJournal,
 } from '../lib/calculations';
 import { getTodayISO } from '../lib/formatters';
 
@@ -83,6 +89,9 @@ interface ProjectContextValue {
   updateRecolementDoc: (id: string, partial: Partial<RecolementDoc>) => void;
   addRecolementDoc: (doc: RecolementDoc) => void;
   deleteRecolementDoc: (id: string) => void;
+  addReferenceItem: (listKey: ReferenceListKey, labelFr: string, labelAr?: string) => void;
+  updateReferenceLists: (listKey: ReferenceListKey, items: ReferenceListItem[]) => void;
+  resetReferenceLists: () => void;
   exportProjectJSON: () => string;
   importProjectJSON: (jsonStr: string) => boolean;
   resetDemoData: () => void;
@@ -96,12 +105,16 @@ function loadInitialState(): VRDProjectState {
     if (raw) {
       const parsed = JSON.parse(raw) as VRDProjectState;
       if (parsed && parsed.settings && Array.isArray(parsed.articles) && parsed.articles.length > 0) {
+        const migrated = migrateProjectState(parsed);
+        const synced = syncAttachementsAndArticlesWithJournal(
+          migrated.articles,
+          migrated.attachements,
+          migrated.journal
+        );
         return {
-          ...parsed,
-          settings: {
-            ...parsed.settings,
-            delayThresholdPct: parsed.settings.delayThresholdPct ?? 10,
-          },
+          ...migrated,
+          attachements: synced.attachements,
+          articles: synced.articles,
         };
       }
     }
@@ -276,49 +289,91 @@ export const ProjectProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
   const addAttachement = useCallback((att: Attachement) => {
     setState((prev) => {
-      const nextAtts = [...prev.attachements, att];
-      const nextArticles = syncRealizedFromValidatedAttachements(prev.articles, nextAtts);
-      return { ...prev, attachements: nextAtts, articles: nextArticles };
+      const nextAttsRaw = [...prev.attachements, att];
+      const { attachements, articles } = syncAttachementsAndArticlesWithJournal(
+        prev.articles,
+        nextAttsRaw,
+        prev.journal
+      );
+      return { ...prev, attachements, articles };
     });
   }, []);
 
   const updateAttachement = useCallback((attId: string, partial: Partial<Attachement>) => {
     setState((prev) => {
-      const nextAtts = prev.attachements.map((a) => (a.id === attId ? { ...a, ...partial } : a));
-      const nextArticles = syncRealizedFromValidatedAttachements(prev.articles, nextAtts);
-      return { ...prev, attachements: nextAtts, articles: nextArticles };
+      const nextAttsRaw = prev.attachements.map((a) => (a.id === attId ? { ...a, ...partial } : a));
+      const { attachements, articles } = syncAttachementsAndArticlesWithJournal(
+        prev.articles,
+        nextAttsRaw,
+        prev.journal
+      );
+      return { ...prev, attachements, articles };
     });
   }, []);
 
   const deleteAttachement = useCallback((attId: string) => {
     setState((prev) => {
-      const nextAtts = prev.attachements.filter((a) => a.id !== attId);
-      const nextArticles = syncRealizedFromValidatedAttachements(prev.articles, nextAtts);
-      return { ...prev, attachements: nextAtts, articles: nextArticles };
+      const nextAttsRaw = prev.attachements.filter((a) => a.id !== attId);
+      const { attachements, articles } = syncAttachementsAndArticlesWithJournal(
+        prev.articles,
+        nextAttsRaw,
+        prev.journal
+      );
+      return { ...prev, attachements, articles };
     });
   }, []);
 
   const addJournalEntry = useCallback((entry: JournalEntry) => {
-    setState((prev) => ({
-      ...prev,
-      journal: [entry, ...prev.journal].sort((a, b) => b.date.localeCompare(a.date)),
-    }));
+    setState((prev) => {
+      const nextJournal = [entry, ...prev.journal].sort((a, b) => b.date.localeCompare(a.date));
+      const { attachements, articles } = syncAttachementsAndArticlesWithJournal(
+        prev.articles,
+        prev.attachements,
+        nextJournal
+      );
+      return {
+        ...prev,
+        journal: nextJournal,
+        attachements,
+        articles,
+      };
+    });
   }, []);
 
   const updateJournalEntry = useCallback((id: string, partial: Partial<JournalEntry>) => {
-    setState((prev) => ({
-      ...prev,
-      journal: prev.journal
+    setState((prev) => {
+      const nextJournal = prev.journal
         .map((j) => (j.id === id ? { ...j, ...partial } : j))
-        .sort((a, b) => b.date.localeCompare(a.date)),
-    }));
+        .sort((a, b) => b.date.localeCompare(a.date));
+      const { attachements, articles } = syncAttachementsAndArticlesWithJournal(
+        prev.articles,
+        prev.attachements,
+        nextJournal
+      );
+      return {
+        ...prev,
+        journal: nextJournal,
+        attachements,
+        articles,
+      };
+    });
   }, []);
 
   const deleteJournalEntry = useCallback((id: string) => {
-    setState((prev) => ({
-      ...prev,
-      journal: prev.journal.filter((j) => j.id !== id),
-    }));
+    setState((prev) => {
+      const nextJournal = prev.journal.filter((j) => j.id !== id);
+      const { attachements, articles } = syncAttachementsAndArticlesWithJournal(
+        prev.articles,
+        prev.attachements,
+        nextJournal
+      );
+      return {
+        ...prev,
+        journal: nextJournal,
+        attachements,
+        articles,
+      };
+    });
   }, []);
 
   const addLabTest = useCallback((test: LabTest) => {
@@ -408,6 +463,59 @@ export const ProjectProvider: React.FC<{ children: React.ReactNode }> = ({ child
     }));
   }, []);
 
+  const addReferenceItem = useCallback(
+    (listKey: ReferenceListKey, labelFr: string, labelAr?: string) => {
+      const cleanFr = labelFr.trim();
+      if (!cleanFr) return;
+      const cleanAr = (labelAr || '').trim() || cleanFr;
+      setState((prev) => {
+        const currentLists = prev.referenceLists || createDefaultReferenceLists();
+        const existing = currentLists[listKey] || [];
+        if (existing.some((i) => i.labelFr.toLowerCase() === cleanFr.toLowerCase())) {
+          return prev;
+        }
+        const nextItem: ReferenceListItem = {
+          id: `${listKey}-${Date.now()}`,
+          labelFr: cleanFr,
+          labelAr: cleanAr,
+          visible: true,
+          order: existing.length,
+        };
+        return {
+          ...prev,
+          referenceLists: {
+            ...currentLists,
+            [listKey]: [...existing, nextItem],
+          },
+        };
+      });
+    },
+    []
+  );
+
+  const updateReferenceLists = useCallback(
+    (listKey: ReferenceListKey, items: ReferenceListItem[]) => {
+      setState((prev) => {
+        const currentLists = prev.referenceLists || createDefaultReferenceLists();
+        return {
+          ...prev,
+          referenceLists: {
+            ...currentLists,
+            [listKey]: items.map((it, idx) => ({ ...it, order: idx })),
+          },
+        };
+      });
+    },
+    []
+  );
+
+  const resetReferenceLists = useCallback(() => {
+    setState((prev) => ({
+      ...prev,
+      referenceLists: createDefaultReferenceLists(),
+    }));
+  }, []);
+
   const exportProjectJSON = useCallback(() => {
     return JSON.stringify(state, null, 2);
   }, [state]);
@@ -416,7 +524,17 @@ export const ProjectProvider: React.FC<{ children: React.ReactNode }> = ({ child
     try {
       const parsed = JSON.parse(jsonStr) as VRDProjectState;
       if (parsed && parsed.settings && Array.isArray(parsed.articles) && Array.isArray(parsed.lots)) {
-        setState(parsed);
+        const migrated = migrateProjectState(parsed);
+        const synced = syncAttachementsAndArticlesWithJournal(
+          migrated.articles,
+          migrated.attachements,
+          migrated.journal
+        );
+        setState({
+          ...migrated,
+          attachements: synced.attachements,
+          articles: synced.articles,
+        });
         return true;
       }
       return false;
@@ -481,6 +599,9 @@ export const ProjectProvider: React.FC<{ children: React.ReactNode }> = ({ child
         updateRecolementDoc,
         addRecolementDoc,
         deleteRecolementDoc,
+        addReferenceItem,
+        updateReferenceLists,
+        resetReferenceLists,
         exportProjectJSON,
         importProjectJSON,
         resetDemoData,

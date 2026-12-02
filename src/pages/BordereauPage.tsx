@@ -19,6 +19,7 @@ import {
   getArticleRealizedAmount,
   getArticleStatus,
   getMainPrixCount,
+  getPendingJournalQtyMap,
   isArticleLateToStart,
 } from '../lib/calculations';
 import {
@@ -176,6 +177,11 @@ export const BordereauPage: React.FC = () => {
   }, [state.articles, lotFilter, statusFilter, query, sortBy, sortAsc, situationDate, delayThresholdPct]);
 
   const mainPrixCount = useMemo(() => getMainPrixCount(state.articles), [state.articles]);
+
+  const pendingJournalMap = useMemo(
+    () => getPendingJournalQtyMap(state.attachements, state.journal),
+    [state.attachements, state.journal]
+  );
 
   const lotStats = useMemo(
     () => computeLotStats(state.lots, state.articles, situationDate, delayThresholdPct),
@@ -342,6 +348,7 @@ export const BordereauPage: React.FC = () => {
     const pct = getArticleProgressPct(a);
     const st = getArticleStatus(a, situationDate, delayThresholdPct);
     const lateToStart = isArticleLateToStart(a, situationDate);
+    const pendingJournal = pendingJournalMap.get(a.id) ?? 0;
     const isOverrun = a.qtyRealized > a.qtyMarket && a.qtyMarket > 0;
     const hasCpsDiscrepancy = a.officialPrintedAmount !== undefined && a.officialPrintedAmount !== mkt;
 
@@ -408,6 +415,13 @@ export const BordereauPage: React.FC = () => {
                 : 'border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100'
             }`}
           />
+          {pendingJournal > 0 && (
+            <div className="text-xs text-sky-700 dark:text-sky-400 font-semibold mt-0.5 font-mono-num">
+              {lang === 'ar'
+                ? `منها +${formatMoroccanNumber(pendingJournal, 2)} (يومية)`
+                : `dont +${formatMoroccanNumber(pendingJournal, 2)} (Journal)`}
+            </div>
+          )}
           {isOverrun && (
             <div className="text-xs text-red-600 dark:text-red-400 font-semibold mt-0.5 flex items-center justify-end gap-1">
               <AlertTriangle className="h-3 w-3" />

@@ -17,12 +17,14 @@ interface StatusBadgeProps {
 const STYLE_MAP: Record<string, { color: string; Icon: React.FC<{ className?: string }> }> = {
   completed: { color: 'text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/50 border-emerald-200 dark:border-emerald-800/60', Icon: CheckCircle2 },
   valide: { color: 'text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/50 border-emerald-200 dark:border-emerald-800/60', Icon: CheckCircle2 },
+  signe: { color: 'text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/50 border-emerald-200 dark:border-emerald-800/60', Icon: CheckCircle2 },
   conforme: { color: 'text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/50 border-emerald-200 dark:border-emerald-800/60', Icon: CheckCircle2 },
   approuve: { color: 'text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/50 border-emerald-200 dark:border-emerald-800/60', Icon: CheckCircle2 },
   levee: { color: 'text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/50 border-emerald-200 dark:border-emerald-800/60', Icon: CheckCircle2 },
 
   in_progress: { color: 'text-sky-700 dark:text-sky-400 bg-sky-50 dark:bg-sky-950/50 border-sky-200 dark:border-sky-800/60', Icon: PlayCircle },
   soumis: { color: 'text-sky-700 dark:text-sky-400 bg-sky-50 dark:bg-sky-950/50 border-sky-200 dark:border-sky-800/60', Icon: Clock },
+  finalise: { color: 'text-sky-700 dark:text-sky-400 bg-sky-50 dark:bg-sky-950/50 border-sky-200 dark:border-sky-800/60', Icon: CheckCircle2 },
   en_cours: { color: 'text-sky-700 dark:text-sky-400 bg-sky-50 dark:bg-sky-950/50 border-sky-200 dark:border-sky-800/60', Icon: PlayCircle },
   en_preparation: { color: 'text-sky-700 dark:text-sky-400 bg-sky-50 dark:bg-sky-950/50 border-sky-200 dark:border-sky-800/60', Icon: Clock },
   depose: { color: 'text-indigo-700 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-950/50 border-indigo-200 dark:border-indigo-800/60', Icon: CheckCircle2 },
@@ -37,6 +39,7 @@ const STYLE_MAP: Record<string, { color: string; Icon: React.FC<{ className?: st
   sous_reserve: { color: 'text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/50 border-amber-200 dark:border-amber-800/60', Icon: AlertTriangle },
   majeure: { color: 'text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/50 border-amber-200 dark:border-amber-800/60', Icon: AlertTriangle },
   en_attente: { color: 'text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/50 border-amber-200 dark:border-amber-800/60', Icon: Clock },
+  a_refaire: { color: 'text-orange-700 dark:text-orange-300 bg-orange-50 dark:bg-orange-950/50 border-orange-300 dark:border-orange-800/70', Icon: AlertTriangle },
 
   not_started: { color: 'text-slate-700 dark:text-slate-300 bg-slate-100 dark:bg-slate-800/70 border-slate-200 dark:border-slate-700', Icon: Clock },
   to_start: { color: 'text-orange-700 dark:text-orange-300 bg-orange-50 dark:bg-orange-950/50 border-orange-300 dark:border-orange-800/70', Icon: AlertTriangle },

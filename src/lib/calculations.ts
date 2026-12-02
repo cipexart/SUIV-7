@@ -2,6 +2,8 @@ import {
   Article,
   ArticleStatus,
   Attachement,
+  AttachementLine,
+  JournalEntry,
   Lot,
   NonConformity,
   ProjectSettings,
@@ -573,6 +575,143 @@ export function syncRealizedFromValidatedAttachements(
     const cumQty = qtyByArticle.get(art.id);
     return cumQty !== undefined ? { ...art, qtyRealized: cumQty } : { ...art, qtyRealized: 0 };
   });
+}
+
+/**
+ * Compute pending (unvalidated) article quantities recorded in Daily Journal work lines
+ * strictly after the latest validated Attachement periodEnd so there is zero double-counting.
+ */
+export function getPendingJournalQtyMap(
+  attachements: Attachement[],
+  journal: JournalEntry[]
+): Map<string, number> {
+  const validatedDates = attachements
+    .filter((a) => a.status === 'valide')
+    .map((a) => a.periodEnd)
+    .sort();
+  const lastValidatedEnd = validatedDates.length > 0 ? validatedDates[validatedDates.length - 1] : '';
+
+  const map = new Map<string, number>();
+  for (const entry of journal) {
+    if (lastValidatedEnd && entry.date <= lastValidatedEnd) continue;
+    for (const wk of entry.workLines || []) {
+      if (!wk.articleId || !(Number(wk.qty) > 0)) continue;
+      map.set(wk.articleId, (map.get(wk.articleId) ?? 0) + Number(wk.qty));
+    }
+  }
+  return map;
+}
+
+/**
+ * Synchronize daily report workLines into:
+ * 1) A live unvalidated draft ("brouillon") Attachement fed automatically from daily reports
+ *    recorded after the latest validated/submitted Attachement periodEnd.
+ * 2) Article `qtyRealized` = Validated Attachements + Pending unvalidated Journal quantities.
+ */
+export function syncAttachementsAndArticlesWithJournal(
+  articles: Article[],
+  attachements: Attachement[],
+  journal: JournalEntry[]
+): { attachements: Attachement[]; articles: Article[] } {
+  const lockedEnds = attachements
+    .filter((a) => a.status === 'valide' || a.status === 'soumis')
+    .map((a) => a.periodEnd)
+    .sort();
+  const lastLockedEnd = lockedEnds.length > 0 ? lockedEnds[lockedEnds.length - 1] : '';
+
+  const unvalidatedEntries = journal.filter(
+    (entry) =>
+      (!lastLockedEnd || entry.date > lastLockedEnd) &&
+      (entry.workLines || []).some((w) => w.articleId && Number(w.qty) > 0)
+  );
+
+  // Aggregate daily workLines by (articleId + location)
+  const grouped = new Map<
+    string,
+    { articleId: string; location: string; qty: number; reports: string[] }
+  >();
+
+  let minDate = '';
+  let maxDate = '';
+  for (const entry of unvalidatedEntries) {
+    if (!minDate || entry.date < minDate) minDate = entry.date;
+    if (!maxDate || entry.date > maxDate) maxDate = entry.date;
+    for (const wk of entry.workLines || []) {
+      if (!wk.articleId || !(Number(wk.qty) > 0)) continue;
+      const loc = (wk.location || '').trim() || 'Zone chantier';
+      const key = `${wk.articleId}__${loc}`;
+      const existing = grouped.get(key);
+      if (existing) {
+        existing.qty += Number(wk.qty);
+        if (entry.reportNo && !existing.reports.includes(entry.reportNo)) {
+          existing.reports.push(entry.reportNo);
+        }
+      } else {
+        grouped.set(key, {
+          articleId: wk.articleId,
+          location: loc,
+          qty: Number(wk.qty),
+          reports: entry.reportNo ? [entry.reportNo] : [],
+        });
+      }
+    }
+  }
+
+  const autoLines: AttachementLine[] = Array.from(grouped.values()).map((g, idx) => ({
+    id: `jline-${g.articleId}-${idx}`,
+    articleId: g.articleId,
+    qtyPeriod: Number(g.qty.toFixed(3)),
+    location: g.location,
+    notes:
+      g.reports.length > 0
+        ? `Journal (${g.reports.join(', ')}) — non validé`
+        : 'Journal de chantier — non validé',
+  }));
+
+  const existingAutoDraftIdx = attachements.findIndex(
+    (a) => a.isAutoJournalSync && a.status === 'brouillon'
+  );
+  const nonAutoAtts = attachements.filter((a) => !(a.isAutoJournalSync && a.status === 'brouillon'));
+  const nextAtts = [...nonAutoAtts];
+
+  if (autoLines.length > 0) {
+    const existing = existingAutoDraftIdx >= 0 ? attachements[existingAutoDraftIdx] : undefined;
+    const nextNum =
+      existing?.number || `ATT-${String(nonAutoAtts.length + 1).padStart(2, '0')}`;
+    const autoAtt: Attachement = {
+      id: existing?.id || 'att-journal-auto',
+      number: nextNum,
+      date: maxDate || getTodayISO(),
+      periodStart: minDate || getTodayISO(),
+      periodEnd: maxDate || getTodayISO(),
+      status: 'brouillon',
+      isAutoJournalSync: true,
+      notes: 'Alimentation automatique depuis les rapports journaliers (quantités en attente de validation).',
+      lines: autoLines,
+    };
+    nextAtts.push(autoAtt);
+  }
+
+  // Recompute Article qtyRealized = validated attachements + unvalidated journal after last validated attachement
+  const validatedQty = new Map<string, number>();
+  for (const att of nextAtts) {
+    if (att.status !== 'valide') continue;
+    for (const line of att.lines) {
+      validatedQty.set(line.articleId, (validatedQty.get(line.articleId) ?? 0) + line.qtyPeriod);
+    }
+  }
+  const pendingJournalQty = getPendingJournalQtyMap(nextAtts, journal);
+
+  const nextArticles = articles.map((art) => {
+    const val = validatedQty.get(art.id) ?? 0;
+    const pend = pendingJournalQty.get(art.id) ?? 0;
+    return {
+      ...art,
+      qtyRealized: Number((val + pend).toFixed(3)),
+    };
+  });
+
+  return { attachements: nextAtts, articles: nextArticles };
 }
 
 /**

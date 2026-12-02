@@ -134,4 +134,8 @@
     break-inside: avoid;
     page-break-inside: avoid;
   }
+  .break-after-page {
+    break-after: page;
+    page-break-after: always;
+  }
 }

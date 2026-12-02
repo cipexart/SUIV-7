@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { useI18n } from '../hooks/useI18n';
 import { formatDateDMY } from '../lib/formatters';
+import { normalizeWeather } from '../data/journalDefaults';
 import { Article, JournalEntry, JournalPhoto } from '../types/vrd';
 
 interface JournalMapViewProps {
@@ -506,7 +507,10 @@ export const JournalMapView: React.FC<JournalMapViewProps> = ({
                     </span>
                     <span className="text-slate-400">·</span>
                     <span className="text-slate-600 dark:text-slate-300">
-                      {(t.journal as Record<string, string>)[activeEntry.weather]}
+                      {String(
+                        (t.journal as Record<string, unknown>)[normalizeWeather(activeEntry.weather)] ||
+                          activeEntry.weather
+                      )}
                     </span>
                     <span className="text-slate-400">·</span>
                     <span className="inline-flex items-center gap-1 font-mono-num text-slate-600 dark:text-slate-300">
