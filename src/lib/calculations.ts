@@ -37,30 +37,90 @@ export function getArticleProgressPct(article: Article): number {
 }
 
 /**
- * Determine semantic status of an article based on realized qty, pause flag, and planned dates
+ * Compute planned linear progress % (0..100) for an article at referenceDateISO
  */
-export function getArticleStatus(article: Article, referenceDateISO = getTodayISO()): ArticleStatus {
+export function getArticlePlannedProgressPct(
+  article: Article,
+  referenceDateISO = getTodayISO()
+): number {
+  if (referenceDateISO <= article.plannedStart) return 0;
+  if (referenceDateISO >= article.plannedEnd) return 100;
+  const totalDays = Math.max(1, diffDaysISO(article.plannedStart, article.plannedEnd));
+  const elapsedDays = diffDaysISO(article.plannedStart, referenceDateISO);
+  return Math.min(100, Math.max(0, (elapsedDays / totalDays) * 100));
+}
+
+/**
+ * True if an article has passed its planned start date and still has zero realized quantity
+ */
+export function isArticleLateToStart(
+  article: Article,
+  referenceDateISO = getTodayISO()
+): boolean {
+  return !article.isPaused && article.qtyRealized <= 0 && referenceDateISO > article.plannedStart;
+}
+
+/**
+ * Determine semantic status of an article based on realized qty, pause flag, planned dates, and threshold
+ * Delayed if: (actualPct < plannedPct - delayThresholdPct) OR (past plannedStart and not started)
+ */
+export function getArticleStatus(
+  article: Article,
+  referenceDateISO = getTodayISO(),
+  delayThresholdPct = 10
+): ArticleStatus {
   if (article.isPaused) return 'paused';
   const pct = getArticleProgressPct(article);
   if (pct >= 99.95) return 'completed';
 
-  // Compare with expected linear progress up to referenceDateISO
-  const totalDays = Math.max(1, diffDaysISO(article.plannedStart, article.plannedEnd));
-  const elapsedDays = diffDaysISO(article.plannedStart, referenceDateISO);
-
-  if (elapsedDays > totalDays && pct < 99.95) {
+  const plannedPct = getArticlePlannedProgressPct(article, referenceDateISO);
+  if (pct < plannedPct - delayThresholdPct) {
     return 'delayed';
   }
-  if (elapsedDays > 7) {
-    const expectedPct = Math.min(100, (elapsedDays / totalDays) * 100);
-    // Delayed if behind planned linear curve by more than 15 percentage points
-    if (expectedPct - pct > 15) {
-      return 'delayed';
-    }
+  if (referenceDateISO > article.plannedStart && article.qtyRealized <= 0) {
+    return 'delayed';
   }
 
   if (article.qtyRealized > 0) return 'in_progress';
   return 'not_started';
+}
+
+/**
+ * Count unique main Prix numbers (e.g. 43 Prix grouping 87 detailed articles)
+ */
+export function getMainPrixCount(articles: Article[]): number {
+  return new Set(articles.map((a) => a.prixNo.split('-')[0].trim())).size;
+}
+
+/**
+ * Return article realized quantities as of referenceDateISO.
+ * For today or future dates, uses current live article quantities;
+ * for past historical dates ("Situation au"), sums validated attachements up to that date.
+ */
+export function getArticlesAsOfDate(
+  articles: Article[],
+  attachements: Attachement[],
+  referenceDateISO: string
+): Article[] {
+  const today = getTodayISO();
+  if (referenceDateISO >= today) return articles;
+
+  const hasValidated = attachements.some((att) => att.status === 'valide');
+  if (!hasValidated) return articles;
+
+  const qtyByArticle = new Map<string, number>();
+  for (const att of attachements) {
+    if (att.status !== 'valide') continue;
+    if (att.periodEnd <= referenceDateISO) {
+      for (const line of att.lines) {
+        qtyByArticle.set(line.articleId, (qtyByArticle.get(line.articleId) ?? 0) + line.qtyPeriod);
+      }
+    }
+  }
+  return articles.map((art) => ({
+    ...art,
+    qtyRealized: qtyByArticle.get(art.id) ?? 0,
+  }));
 }
 
 /**
@@ -84,12 +144,20 @@ export interface LotStats {
   officialTotalHT: number;
   discrepancyHT: number;
   realizedHT: number;
+  plannedHT: number;
   remainingHT: number;
   progressPct: number;
+  plannedPct: number;
+  plannedStart: string;
+  plannedEnd: string;
+  isLateToStart: boolean;
   articlesCount: number;
   completedCount: number;
   inProgressCount: number;
   delayedCount: number;
+  notStartedCount: number;
+  toStartCount: number;
+  pausedCount: number;
   status: ArticleStatus;
 }
 
@@ -99,29 +167,66 @@ export interface LotStats {
 export function computeLotStats(
   lots: Lot[],
   articles: Article[],
-  referenceDateISO = getTodayISO()
+  referenceDateISO = getTodayISO(),
+  delayThresholdPct = 10
 ): LotStats[] {
   return lots.map((lot) => {
     const lotArticles = articles.filter((a) => a.lotId === lot.id);
     const calculatedTotalHT = lotArticles.reduce((sum, a) => sum + getArticleMarketAmount(a), 0);
     const realizedHT = lotArticles.reduce((sum, a) => sum + getArticleRealizedAmount(a), 0);
+    const plannedHT = lotArticles.reduce((sum, a) => {
+      const mkt = getArticleMarketAmount(a);
+      const pPct = getArticlePlannedProgressPct(a, referenceDateISO);
+      return sum + (mkt * pPct) / 100;
+    }, 0);
     const officialTotalHT = lot.officialTotalHT > 0 ? lot.officialTotalHT : calculatedTotalHT;
     const discrepancyHT = officialTotalHT - calculatedTotalHT;
     const progressPct = calculatedTotalHT > 0 ? (realizedHT / calculatedTotalHT) * 100 : 0;
+    const plannedPct = calculatedTotalHT > 0 ? (plannedHT / calculatedTotalHT) * 100 : 0;
+
+    const plannedStart =
+      lotArticles.length > 0
+        ? lotArticles.reduce(
+            (min, a) => (a.plannedStart < min ? a.plannedStart : min),
+            lotArticles[0].plannedStart
+          )
+        : referenceDateISO;
+    const plannedEnd =
+      lotArticles.length > 0
+        ? lotArticles.reduce(
+            (max, a) => (a.plannedEnd > max ? a.plannedEnd : max),
+            lotArticles[0].plannedEnd
+          )
+        : referenceDateISO;
 
     let completedCount = 0;
     let inProgressCount = 0;
     let delayedCount = 0;
+    let notStartedCount = 0;
+    let toStartCount = 0;
+    let pausedCount = 0;
+
     lotArticles.forEach((a) => {
-      const st = getArticleStatus(a, referenceDateISO);
+      const st = getArticleStatus(a, referenceDateISO, delayThresholdPct);
       if (st === 'completed') completedCount++;
       else if (st === 'delayed') delayedCount++;
       else if (st === 'in_progress') inProgressCount++;
+      else if (st === 'paused') pausedCount++;
+      else notStartedCount++;
+
+      if (isArticleLateToStart(a, referenceDateISO)) toStartCount++;
     });
+
+    const isLateToStart =
+      lotArticles.length > 0 &&
+      realizedHT <= 0 &&
+      referenceDateISO > plannedStart &&
+      lotArticles.some((a) => !a.isPaused);
 
     let status: ArticleStatus = 'not_started';
     if (completedCount === lotArticles.length && lotArticles.length > 0) status = 'completed';
-    else if (delayedCount > 0) status = 'delayed';
+    else if (lotArticles.length > 0 && pausedCount === lotArticles.length) status = 'paused';
+    else if (progressPct < plannedPct - delayThresholdPct || isLateToStart) status = 'delayed';
     else if (inProgressCount > 0 || realizedHT > 0) status = 'in_progress';
 
     return {
@@ -130,12 +235,20 @@ export function computeLotStats(
       officialTotalHT,
       discrepancyHT,
       realizedHT,
+      plannedHT,
       remainingHT: Math.max(0, officialTotalHT - realizedHT),
       progressPct,
+      plannedPct,
+      plannedStart,
+      plannedEnd,
+      isLateToStart,
       articlesCount: lotArticles.length,
       completedCount,
       inProgressCount,
       delayedCount,
+      notStartedCount,
+      toStartCount,
+      pausedCount,
       status,
     };
   });
@@ -156,10 +269,15 @@ export interface ProjectKPIs {
   totalContractDays: number;
   commencementDate: string;
   contractualEndDate: string;
+  forecastEndDate: string | null;
+  forecastVarianceDays: number | null;
+  totalArticlesCount: number;
+  mainPrixCount: number;
   notStartedCount: number;
   inProgressCount: number;
   completedCount: number;
   delayedCount: number;
+  toStartCount: number;
   pausedCount: number;
   openNCCount: number;
   validatedAttachementsCount: number;
@@ -176,25 +294,23 @@ export function computePlannedProgressAtDate(articles: Article[], dateISO: strin
   let plannedAmount = 0;
   for (const art of articles) {
     const artAmount = getArticleMarketAmount(art);
-    if (dateISO >= art.plannedEnd) {
-      plannedAmount += artAmount;
-    } else if (dateISO > art.plannedStart) {
-      const dur = Math.max(1, diffDaysISO(art.plannedStart, art.plannedEnd));
-      const elap = diffDaysISO(art.plannedStart, dateISO);
-      plannedAmount += artAmount * Math.min(1, Math.max(0, elap / dur));
-    }
+    const pPct = getArticlePlannedProgressPct(art, dateISO);
+    plannedAmount += (artAmount * pPct) / 100;
   }
   return (plannedAmount / totalAmount) * 100;
 }
 
 /**
- * Compute all top-level Dashboard KPIs
+ * Compute all top-level Dashboard KPIs at referenceDateISO
  */
 export function computeProjectKPIs(
   state: VRDProjectState,
   referenceDateISO = getTodayISO()
 ): ProjectKPIs {
-  const { settings, lots, articles, attachements, nonConformities } = state;
+  const { settings, lots, attachements, nonConformities } = state;
+  const delayThresholdPct = settings.delayThresholdPct ?? 10;
+  const effectiveArticles = getArticlesAsOfDate(state.articles, attachements, referenceDateISO);
+
   const { commencementDate, contractualEndDate, totalContractDays } = getContractDates(settings);
 
   const rawElapsed = diffDaysISO(commencementDate, referenceDateISO);
@@ -203,45 +319,62 @@ export function computeProjectKPIs(
   const timeProgressPct = (elapsedDays / totalContractDays) * 100;
 
   const totalOfficialLotsHT = lots.reduce((s, l) => s + l.officialTotalHT, 0);
-  const newPricesHT = articles
+  const newPricesHT = effectiveArticles
     .filter((a) => a.isNewPrice)
     .reduce((s, a) => s + getArticleMarketAmount(a), 0);
   const totalOfficialHT = totalOfficialLotsHT + newPricesHT;
 
-  const totalCalculatedHT = articles.reduce((s, a) => s + getArticleMarketAmount(a), 0);
+  const totalCalculatedHT = effectiveArticles.reduce((s, a) => s + getArticleMarketAmount(a), 0);
   const totalDiscrepancyHT = totalOfficialHT - totalCalculatedHT;
-  const totalRealizedHT = articles.reduce((s, a) => s + getArticleRealizedAmount(a), 0);
+  const totalRealizedHT = effectiveArticles.reduce((s, a) => s + getArticleRealizedAmount(a), 0);
   const totalRemainingHT = Math.max(0, totalOfficialHT - totalRealizedHT);
 
   // Financial progress divides realized HT by official market HT (16 197 430 DH + any new prices)
   const financialProgressPct = totalOfficialHT > 0 ? (totalRealizedHT / totalOfficialHT) * 100 : 0;
-  const plannedProgressAtTodayPct = computePlannedProgressAtDate(articles, referenceDateISO);
+  const plannedProgressAtTodayPct = computePlannedProgressAtDate(effectiveArticles, referenceDateISO);
 
-  // SPI = Actual Financial Progress / Planned Progress at reference date
+  // SPI = Actual Financial Progress (%) / Planned Financial Progress (%) at referenceDateISO
   const spi =
-    plannedProgressAtTodayPct > 0.5
+    plannedProgressAtTodayPct > 0.05
       ? financialProgressPct / plannedProgressAtTodayPct
-      : financialProgressPct > 0
-      ? 1.0
       : 1.0;
+
+  // Linear Forecast End Date at current actual pace
+  let forecastEndDate: string | null = null;
+  let forecastVarianceDays: number | null = null;
+  if (rawElapsed > 0 && financialProgressPct > 0.1) {
+    const projectedTotalDays = Math.min(
+      totalContractDays * 5,
+      Math.max(1, Math.round((rawElapsed * 100) / financialProgressPct))
+    );
+    forecastEndDate = addDaysISO(commencementDate, projectedTotalDays);
+    forecastVarianceDays = diffDaysISO(contractualEndDate, forecastEndDate);
+  }
 
   let notStartedCount = 0;
   let inProgressCount = 0;
   let completedCount = 0;
   let delayedCount = 0;
+  let toStartCount = 0;
   let pausedCount = 0;
 
-  for (const a of articles) {
-    const st = getArticleStatus(a, referenceDateISO);
+  for (const a of effectiveArticles) {
+    const st = getArticleStatus(a, referenceDateISO, delayThresholdPct);
     if (st === 'not_started') notStartedCount++;
     else if (st === 'in_progress') inProgressCount++;
     else if (st === 'completed') completedCount++;
     else if (st === 'delayed') delayedCount++;
     else if (st === 'paused') pausedCount++;
+
+    if (isArticleLateToStart(a, referenceDateISO)) toStartCount++;
   }
 
   const openNCCount = nonConformities.filter((nc: NonConformity) => nc.status !== 'levee').length;
-  const validatedAttachementsCount = attachements.filter((att) => att.status === 'valide').length;
+  const validatedAttachementsCount = attachements.filter(
+    (att) =>
+      att.status === 'valide' &&
+      (referenceDateISO >= getTodayISO() || att.periodEnd <= referenceDateISO)
+  ).length;
 
   return {
     totalOfficialHT,
@@ -258,10 +391,15 @@ export function computeProjectKPIs(
     totalContractDays,
     commencementDate,
     contractualEndDate,
+    forecastEndDate,
+    forecastVarianceDays,
+    totalArticlesCount: effectiveArticles.length,
+    mainPrixCount: getMainPrixCount(effectiveArticles),
     notStartedCount,
     inProgressCount,
     completedCount,
     delayedCount,
+    toStartCount,
     pausedCount,
     openNCCount,
     validatedAttachementsCount,
@@ -279,31 +417,33 @@ export interface SCurvePoint {
 
 /**
  * Generate monthly S-Curve series across the 16-month contractual duration
- * Planned curve uses article schedules; Actual curve uses validated attachements + current realized state
+ * Planned curve uses article schedules; Actual curve uses validated attachements + realized state up to referenceDateISO
  */
 export function computeSCurveData(
   state: VRDProjectState,
   referenceDateISO = getTodayISO()
 ): SCurvePoint[] {
-  const { settings, articles, attachements } = state;
+  const { settings, attachements } = state;
+  const effectiveArticles = getArticlesAsOfDate(state.articles, attachements, referenceDateISO);
   const { commencementDate } = getContractDates(settings);
   const totalOfficialHT =
     state.lots.reduce((s, l) => s + l.officialTotalHT, 0) +
-    articles.filter((a) => a.isNewPrice).reduce((s, a) => s + getArticleMarketAmount(a), 0);
+    effectiveArticles.filter((a) => a.isNewPrice).reduce((s, a) => s + getArticleMarketAmount(a), 0);
 
   const months = settings.durationMonths;
   const points: SCurvePoint[] = [];
 
-  // Map validated attachements by periodEnd
+  // Map validated attachements by periodEnd up to referenceDateISO
   const validatedAtts = [...attachements]
-    .filter((att) => att.status === 'valide')
+    .filter((att) => att.status === 'valide' && att.periodEnd <= referenceDateISO)
     .sort((a, b) => a.periodEnd.localeCompare(b.periodEnd));
 
-  const articlePriceMap = new Map(articles.map((a) => [a.id, a.puHT]));
+  const articlePriceMap = new Map(effectiveArticles.map((a) => [a.id, a.puHT]));
+  const totalRealizedHT = effectiveArticles.reduce((s, a) => s + getArticleRealizedAmount(a), 0);
 
   for (let m = 0; m <= months; m++) {
     const monthDateISO = m === 0 ? commencementDate : addMonthsISO(commencementDate, m);
-    const plannedPct = m === 0 ? 0 : Number(computePlannedProgressAtDate(articles, monthDateISO).toFixed(2));
+    const plannedPct = m === 0 ? 0 : Number(computePlannedProgressAtDate(effectiveArticles, monthDateISO).toFixed(2));
     const plannedHT = (plannedPct / 100) * totalOfficialHT;
 
     let actualPct: number | null = null;
@@ -313,7 +453,6 @@ export function computeSCurveData(
       actualPct = 0;
       actualHT = 0;
     } else if (monthDateISO <= addDaysISO(referenceDateISO, 15)) {
-      // Sum validated attachement lines up to monthDateISO
       let cumHT = 0;
       for (const att of validatedAtts) {
         if (att.periodEnd <= monthDateISO) {
@@ -322,8 +461,6 @@ export function computeSCurveData(
           }
         }
       }
-      // If we are in the current month (closest to today), align with total realized if higher
-      const totalRealizedHT = articles.reduce((s, a) => s + getArticleRealizedAmount(a), 0);
       if (
         monthDateISO >= referenceDateISO ||
         diffDaysISO(monthDateISO, referenceDateISO) < 30

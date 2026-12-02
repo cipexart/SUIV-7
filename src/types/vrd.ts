@@ -15,10 +15,16 @@ export type NavTab =
   | 'marche'
   | 'settings';
 
+export type BordereauStatusFilter = 'all' | ArticleStatus | 'to_start';
+
 export interface NavigationTarget {
-  type: 'lot' | 'article' | 'attachement';
+  type: 'lot' | 'article' | 'attachement' | 'filter';
   id: string;
   tab: NavTab;
+  lotId?: string;
+  statusFilter?: BordereauStatusFilter;
+  attachementStatus?: AttachementStatus | 'all';
+  ncFilter?: 'all' | 'open' | NCStatus;
   timestamp: number;
 }
 
@@ -218,6 +224,7 @@ export interface ProjectSettings {
   };
   defaultLang: Language;
   defaultTheme: Theme;
+  delayThresholdPct: number; // Default 10 percentage points behind planned
 }
 
 export interface VRDProjectState {

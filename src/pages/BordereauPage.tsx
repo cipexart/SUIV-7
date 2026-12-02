@@ -18,6 +18,8 @@ import {
   getArticleProgressPct,
   getArticleRealizedAmount,
   getArticleStatus,
+  getMainPrixCount,
+  isArticleLateToStart,
 } from '../lib/calculations';
 import {
   formatCurrencyDH,
@@ -28,11 +30,12 @@ import {
 import { exportBordereauToExcel } from '../lib/exporters';
 import { StatusBadge } from '../components/StatusBadge';
 import { ConfirmDeleteButton } from '../components/ConfirmDeleteButton';
-import { Article, ArticleStatus, Lot } from '../types/vrd';
+import { Article, ArticleStatus, BordereauStatusFilter, Lot } from '../types/vrd';
 
 export const BordereauPage: React.FC = () => {
   const {
     state,
+    situationDate,
     globalSearch,
     navigationTarget,
     clearNavigationTarget,
@@ -46,12 +49,14 @@ export const BordereauPage: React.FC = () => {
   } = useProject();
   const { lang, t } = useI18n();
   const today = getTodayISO();
+  const delayThresholdPct = state.settings.delayThresholdPct ?? 10;
 
   const [highlightedId, setHighlightedId] = useState<string | null>(null);
+  const [fromDashboardFilter, setFromDashboardFilter] = useState(false);
 
   const [localSearch, setLocalSearch] = useState('');
   const [lotFilter, setLotFilter] = useState<string>('all');
-  const [statusFilter, setStatusFilter] = useState<string>('all');
+  const [statusFilter, setStatusFilter] = useState<BordereauStatusFilter>('all');
   const [groupByLot, setGroupByLot] = useState(true);
   const [sortBy, setSortBy] = useState<'prix' | 'amount' | 'progress'>('prix');
   const [sortAsc, setSortAsc] = useState(true);
@@ -95,32 +100,49 @@ export const BordereauPage: React.FC = () => {
   useEffect(() => {
     if (!navigationTarget || navigationTarget.tab !== 'bordereau') return;
     setLocalSearch('');
-    setStatusFilter('all');
+
     if (navigationTarget.type === 'lot') {
       setGroupByLot(true);
-      setLotFilter(navigationTarget.id);
-    } else if (navigationTarget.type === 'article') {
-      setLotFilter('all');
-    }
-    setHighlightedId(navigationTarget.id);
-
-    const scrollTimer = window.setTimeout(() => {
-      const selector =
-        navigationTarget.type === 'lot'
-          ? `[data-lot-id="${navigationTarget.id}"]`
-          : `[data-article-id="${navigationTarget.id}"]`;
-      const el = document.querySelector(selector);
-      el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    }, 60);
-
-    const clearHighlightTimer = window.setTimeout(() => {
+      setLotFilter(navigationTarget.lotId || navigationTarget.id);
+      setStatusFilter(navigationTarget.statusFilter || 'all');
+      setFromDashboardFilter(true);
+      setHighlightedId(navigationTarget.id);
+    } else if (navigationTarget.type === 'filter') {
+      setGroupByLot(true);
+      setLotFilter(navigationTarget.lotId || 'all');
+      setStatusFilter(navigationTarget.statusFilter || 'all');
+      setFromDashboardFilter(true);
       setHighlightedId(null);
-    }, 2800);
+    } else if (navigationTarget.type === 'article') {
+      setLotFilter(navigationTarget.lotId || 'all');
+      setStatusFilter(navigationTarget.statusFilter || 'all');
+      setFromDashboardFilter(Boolean(navigationTarget.statusFilter && navigationTarget.statusFilter !== 'all'));
+      setHighlightedId(navigationTarget.id);
+    }
+
+    const scrollTimer =
+      navigationTarget.type === 'lot' || navigationTarget.type === 'article'
+        ? window.setTimeout(() => {
+            const selector =
+              navigationTarget.type === 'lot'
+                ? `[data-lot-id="${navigationTarget.id}"]`
+                : `[data-article-id="${navigationTarget.id}"]`;
+            const el = document.querySelector(selector);
+            el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          }, 60)
+        : undefined;
+
+    const clearHighlightTimer =
+      navigationTarget.type === 'lot' || navigationTarget.type === 'article'
+        ? window.setTimeout(() => {
+            setHighlightedId(null);
+          }, 2800)
+        : undefined;
 
     clearNavigationTarget();
     return () => {
-      window.clearTimeout(scrollTimer);
-      window.clearTimeout(clearHighlightTimer);
+      if (scrollTimer) window.clearTimeout(scrollTimer);
+      if (clearHighlightTimer) window.clearTimeout(clearHighlightTimer);
     };
   }, [navigationTarget, clearNavigationTarget]);
 
@@ -128,8 +150,12 @@ export const BordereauPage: React.FC = () => {
     return state.articles
       .filter((a) => {
         if (lotFilter !== 'all' && a.lotId !== lotFilter) return false;
-        const st = getArticleStatus(a, today);
-        if (statusFilter !== 'all' && st !== statusFilter) return false;
+        if (statusFilter === 'to_start') {
+          if (!isArticleLateToStart(a, situationDate)) return false;
+        } else if (statusFilter !== 'all') {
+          const st = getArticleStatus(a, situationDate, delayThresholdPct);
+          if (st !== statusFilter) return false;
+        }
         if (query) {
           const text = `${a.prixNo} ${a.designationFr} ${a.designationAr} ${a.unit}`.toLowerCase();
           if (!text.includes(query)) return false;
@@ -147,11 +173,13 @@ export const BordereauPage: React.FC = () => {
         }
         return sortAsc ? cmp : -cmp;
       });
-  }, [state.articles, lotFilter, statusFilter, query, sortBy, sortAsc, today]);
+  }, [state.articles, lotFilter, statusFilter, query, sortBy, sortAsc, situationDate, delayThresholdPct]);
+
+  const mainPrixCount = useMemo(() => getMainPrixCount(state.articles), [state.articles]);
 
   const lotStats = useMemo(
-    () => computeLotStats(state.lots, state.articles, today),
-    [state.lots, state.articles, today]
+    () => computeLotStats(state.lots, state.articles, situationDate, delayThresholdPct),
+    [state.lots, state.articles, situationDate, delayThresholdPct]
   );
 
   const generalCalculatedHT = useMemo(
@@ -312,7 +340,8 @@ export const BordereauPage: React.FC = () => {
     const mkt = getArticleMarketAmount(a);
     const real = getArticleRealizedAmount(a);
     const pct = getArticleProgressPct(a);
-    const st = getArticleStatus(a, today);
+    const st = getArticleStatus(a, situationDate, delayThresholdPct);
+    const lateToStart = isArticleLateToStart(a, situationDate);
     const isOverrun = a.qtyRealized > a.qtyMarket && a.qtyMarket > 0;
     const hasCpsDiscrepancy = a.officialPrintedAmount !== undefined && a.officialPrintedAmount !== mkt;
 
@@ -328,10 +357,10 @@ export const BordereauPage: React.FC = () => {
             : 'hover:bg-slate-50/90 dark:hover:bg-slate-800/40'
         }`}
       >
-        <td className="px-3 py-2.5 font-mono-num font-bold text-slate-800 dark:text-slate-200 whitespace-nowrap">
+        <td className="px-3 py-2.5 font-mono-num font-bold text-slate-900 dark:text-slate-100 whitespace-nowrap">
           <div>{a.prixNo}</div>
           {a.isNewPrice && (
-            <span className="text-[10px] font-normal text-orange-600 dark:text-orange-400">
+            <span className="text-xs font-semibold text-orange-600 dark:text-orange-400">
               Art. 31
             </span>
           )}
@@ -341,24 +370,24 @@ export const BordereauPage: React.FC = () => {
             {lang === 'ar' ? a.designationAr : a.designationFr}
           </div>
           {hasCpsDiscrepancy && (
-            <div className="mt-1 inline-flex items-center gap-1 text-[11px] font-semibold text-amber-700 dark:text-amber-400">
-              <AlertTriangle className="h-3 w-3 shrink-0" />
+            <div className="mt-1 inline-flex items-center gap-1 text-xs font-semibold text-amber-700 dark:text-amber-400">
+              <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
               <span>
                 {t.bordereau.discrepancyAlert}: CPS = {formatCurrencyDH(a.officialPrintedAmount!)}
               </span>
             </div>
           )}
           {a.avenantRef && (
-            <div className="text-[10px] text-slate-500 mt-0.5">{a.avenantRef}</div>
+            <div className="text-xs text-slate-600 dark:text-slate-300 mt-0.5">{a.avenantRef}</div>
           )}
         </td>
-        <td className="px-2.5 py-2.5 text-center font-medium text-slate-600 dark:text-slate-300">
+        <td className="px-2.5 py-2.5 text-center font-medium text-slate-700 dark:text-slate-200">
           {a.unit}
         </td>
-        <td className="px-3 py-2.5 text-end font-mono-num text-slate-700 dark:text-slate-300">
+        <td className="px-3 py-2.5 text-end font-mono-num font-medium text-slate-800 dark:text-slate-200">
           {formatMoroccanNumber(a.qtyMarket, 0)}
         </td>
-        <td className="px-3 py-2.5 text-end font-mono-num text-slate-700 dark:text-slate-300">
+        <td className="px-3 py-2.5 text-end font-mono-num font-medium text-slate-800 dark:text-slate-200">
           {formatMoroccanNumber(a.puHT, 2)}
         </td>
         <td className="px-3 py-2.5 text-end font-mono-num font-semibold text-slate-900 dark:text-slate-100">
@@ -380,7 +409,7 @@ export const BordereauPage: React.FC = () => {
             }`}
           />
           {isOverrun && (
-            <div className="text-[10px] text-red-600 dark:text-red-400 font-semibold mt-0.5 flex items-center justify-end gap-1">
+            <div className="text-xs text-red-600 dark:text-red-400 font-semibold mt-0.5 flex items-center justify-end gap-1">
               <AlertTriangle className="h-3 w-3" />
               <span>+{formatMoroccanNumber(pct - 100, 1)}%</span>
             </div>
@@ -401,31 +430,32 @@ export const BordereauPage: React.FC = () => {
           {formatMoroccanNumber(real, 2)}
         </td>
         <td className="px-3 py-2.5">
-          <div className="flex items-center gap-1.5">
+          <div className="flex flex-wrap items-center gap-1">
             <StatusBadge status={st} />
+            {lateToStart && <StatusBadge status="to_start" />}
             <button
               onClick={() => updateArticle(a.id, { isPaused: !a.isPaused })}
               title={a.isPaused ? 'Reprendre' : 'Arrêter'}
-              className="text-[10px] text-slate-400 hover:text-orange-600 px-1"
+              className="text-xs text-slate-600 dark:text-slate-300 hover:text-orange-600 px-1"
             >
               {a.isPaused ? '▶' : '⏸'}
             </button>
           </div>
         </td>
-        <td className="px-3 py-2.5 font-mono-num text-[11px] text-slate-500 dark:text-slate-400 whitespace-nowrap">
+        <td className="px-3 py-2.5 font-mono-num text-xs text-slate-700 dark:text-slate-200 whitespace-nowrap">
           <div className="flex items-center gap-1">
             <input
               type="date"
               value={a.plannedStart}
               onChange={(e) => updateArticle(a.id, { plannedStart: e.target.value })}
-              className="px-1 py-0.5 rounded border border-transparent hover:border-slate-300 dark:hover:border-slate-700 bg-transparent text-[11px] w-[108px]"
+              className="px-1 py-0.5 rounded border border-transparent hover:border-slate-300 dark:hover:border-slate-700 bg-transparent text-xs w-[114px]"
             />
             <span>→</span>
             <input
               type="date"
               value={a.plannedEnd}
               onChange={(e) => updateArticle(a.id, { plannedEnd: e.target.value })}
-              className="px-1 py-0.5 rounded border border-transparent hover:border-slate-300 dark:hover:border-slate-700 bg-transparent text-[11px] w-[108px]"
+              className="px-1 py-0.5 rounded border border-transparent hover:border-slate-300 dark:hover:border-slate-700 bg-transparent text-xs w-[114px]"
             />
           </div>
         </td>
@@ -462,11 +492,40 @@ export const BordereauPage: React.FC = () => {
         </div>
       </div>
 
+      {/* Active Filter Banner & Unified Counter */}
+      {(fromDashboardFilter || lotFilter !== 'all' || statusFilter !== 'all') && (
+        <div className="rounded-2xl border border-sky-200 dark:border-sky-800/70 bg-sky-50/90 dark:bg-sky-950/40 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div className="flex flex-wrap items-center gap-2 font-semibold text-sky-900 dark:text-sky-200">
+            <span>{t.bordereau.filterActiveBanner}:</span>
+            <span className="font-mono-num font-bold">
+              {filteredArticles.length} / {state.articles.length} {t.dashboard.articlesUnit} ({mainPrixCount}{' '}
+              {t.dashboard.prixUnit})
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              setLotFilter('all');
+              setStatusFilter('all');
+              setLocalSearch('');
+              setFromDashboardFilter(false);
+            }}
+            className="px-3 py-1 rounded-lg bg-white dark:bg-slate-800 border border-sky-200 dark:border-sky-700 text-sky-800 dark:text-sky-200 font-semibold hover:bg-sky-100 dark:hover:bg-slate-700 transition-colors"
+          >
+            {t.bordereau.clearFilter}
+          </button>
+        </div>
+      )}
+
       {/* Controls Bar */}
       <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2.5">
+          <span className="px-2.5 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-mono-num font-bold text-slate-800 dark:text-slate-100">
+            {state.articles.length} {t.dashboard.articlesUnit} · {mainPrixCount} {t.dashboard.prixUnit}
+          </span>
+
           <div className="relative w-56 sm:w-64">
-            <Search className="h-3.5 w-3.5 text-slate-400 absolute top-1/2 -translate-y-1/2 start-3" />
+            <Search className="h-3.5 w-3.5 text-slate-500 absolute top-1/2 -translate-y-1/2 start-3" />
             <input
               type="text"
               value={localSearch}
@@ -478,7 +537,10 @@ export const BordereauPage: React.FC = () => {
 
           <select
             value={lotFilter}
-            onChange={(e) => setLotFilter(e.target.value)}
+            onChange={(e) => {
+              setLotFilter(e.target.value);
+              setFromDashboardFilter(false);
+            }}
             className="px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 outline-none"
           >
             <option value="all">{t.app.all} (Lots)</option>
@@ -491,7 +553,10 @@ export const BordereauPage: React.FC = () => {
 
           <select
             value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
+            onChange={(e) => {
+              setStatusFilter(e.target.value as BordereauStatusFilter);
+              setFromDashboardFilter(false);
+            }}
             className="px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 outline-none"
           >
             <option value="all">
@@ -504,6 +569,7 @@ export const BordereauPage: React.FC = () => {
                 </option>
               )
             )}
+            <option value="to_start">{t.bordereau.toStartOnly}</option>
           </select>
 
           <button
@@ -551,7 +617,7 @@ export const BordereauPage: React.FC = () => {
         <div className="overflow-x-auto">
           <table className="w-full text-start border-collapse">
             <thead>
-              <tr className="bg-slate-50 dark:bg-slate-800/70 border-b border-slate-200 dark:border-slate-800 text-[11px] font-bold text-slate-600 dark:text-slate-300">
+              <tr className="bg-slate-50 dark:bg-slate-800/70 border-b border-slate-200 dark:border-slate-800 text-xs font-bold text-slate-700 dark:text-slate-200">
                 <th className="px-3 py-3 text-start">
                   <button
                     onClick={() => {
@@ -648,7 +714,7 @@ export const BordereauPage: React.FC = () => {
                                 }}
                               />
                             </div>
-                            <div className="flex flex-wrap items-center gap-4 font-mono-num text-[11px]">
+                            <div className="flex flex-wrap items-center gap-4 font-mono-num text-xs text-slate-800 dark:text-slate-100">
                               <span>
                                 {t.bordereau.calculatedLotTotal}:{' '}
                                 <strong>{formatCurrencyDH(ls.calculatedTotalHT)}</strong>
@@ -686,7 +752,7 @@ export const BordereauPage: React.FC = () => {
                 </td>
                 <td className="px-3 py-3 text-end font-mono-num">
                   <div>{formatCurrencyDH(generalCalculatedHT)}</div>
-                  <div className="text-[11px] text-orange-300">
+                  <div className="text-xs text-orange-300">
                     CPS: {formatCurrencyDH(generalOfficialHT)}
                   </div>
                 </td>
@@ -699,7 +765,7 @@ export const BordereauPage: React.FC = () => {
                 <td className="px-3 py-3 text-end font-mono-num text-emerald-300">
                   {formatCurrencyDH(generalRealizedHT)}
                 </td>
-                <td colSpan={3} className="px-3 py-3 text-[11px] font-normal text-slate-300">
+                <td colSpan={3} className="px-3 py-3 text-xs font-normal text-slate-200 font-mono-num">
                   TVA {Math.round(state.settings.tvaRate * 100)}%: {formatCurrencyDH(generalOfficialHT * state.settings.tvaRate)} · TTC:{' '}
                   {formatCurrencyDH(generalOfficialHT * (1 + state.settings.tvaRate))}
                 </td>

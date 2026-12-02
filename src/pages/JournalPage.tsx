@@ -330,7 +330,7 @@ export const JournalPage: React.FC = () => {
                     : 'border-slate-100 dark:border-slate-800 bg-slate-50/40 dark:bg-slate-800/30'
                 }`}
               >
-                <div className="flex items-center justify-between font-mono-num text-[11px] font-bold text-slate-600 dark:text-slate-400">
+                <div className="flex items-center justify-between font-mono-num text-xs font-bold text-slate-800 dark:text-slate-200">
                   <span>{d.day}</span>
                   {d.entries[0] && weatherIcon(d.entries[0].weather)}
                 </div>
@@ -338,7 +338,7 @@ export const JournalPage: React.FC = () => {
                   <button
                     key={e.id}
                     onClick={() => openEditModal(e)}
-                    className="mt-1.5 text-start w-full text-[11px] text-slate-800 dark:text-slate-200 line-clamp-2 font-medium hover:text-sky-600"
+                    className="mt-1.5 text-start w-full text-xs text-slate-800 dark:text-slate-200 line-clamp-2 font-medium hover:text-sky-600"
                   >
                     {e.worksSummary}
                   </button>
@@ -368,13 +368,13 @@ export const JournalPage: React.FC = () => {
                       {weatherIcon(entry.weather)}
                       <span>{(t.journal as Record<string, string>)[entry.weather]}</span>
                     </span>
-                    <span className="inline-flex items-center gap-1 text-slate-600 dark:text-slate-300 font-mono-num">
-                      <Users className="h-3.5 w-3.5 text-slate-400" />
+                    <span className="inline-flex items-center gap-1 text-slate-800 dark:text-slate-200 font-mono-num font-semibold">
+                      <Users className="h-3.5 w-3.5 text-slate-500" />
                       {entry.workersCount}
                     </span>
                     {entry.geoLocation && (
-                      <span className="inline-flex items-center gap-1 text-[11px] text-sky-600 dark:text-sky-400">
-                        <MapPin className="h-3 w-3" />
+                      <span className="inline-flex items-center gap-1 text-xs text-sky-700 dark:text-sky-400 font-mono-num">
+                        <MapPin className="h-3.5 w-3.5" />
                         {entry.geoLocation}
                       </span>
                     )}
@@ -413,7 +413,7 @@ export const JournalPage: React.FC = () => {
                       </div>
                     )}
                     {entry.articleIds.length > 0 && (
-                      <div className="text-[11px] text-sky-700 dark:text-sky-400 font-medium">
+                      <div className="text-xs text-sky-700 dark:text-sky-400 font-medium font-mono-num">
                         {t.journal.linkedArticles}:{' '}
                         {entry.articleIds
                           .map((id) => articleMap.get(id)?.prixNo)
@@ -458,12 +458,12 @@ export const JournalPage: React.FC = () => {
                           className="h-24 w-full object-cover"
                           referrerPolicy="no-referrer"
                         />
-                        <div className="p-2 space-y-0.5 text-[11px]">
+                        <div className="p-2 space-y-0.5 text-xs">
                           <div className="font-medium text-slate-800 dark:text-slate-200 truncate">
                             {ph.caption || formatDateDMY(entry.date)}
                           </div>
                           {(ph.geo || entry.geoLocation) && (
-                            <div className="text-[10px] text-sky-600 dark:text-sky-400 font-mono-num truncate">
+                            <div className="text-xs text-sky-700 dark:text-sky-400 font-mono-num truncate">
                               {ph.geo || entry.geoLocation}
                             </div>
                           )}
@@ -544,7 +544,7 @@ export const JournalPage: React.FC = () => {
                   <button
                     type="button"
                     onClick={handleVoiceNote}
-                    className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold border ${
+                    className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold border ${
                       isListening
                         ? 'bg-red-600 text-white border-red-600'
                         : 'border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300'
@@ -631,7 +631,7 @@ export const JournalPage: React.FC = () => {
                             }))
                           }
                           placeholder={t.journal.photoCaption}
-                          className="w-full px-2 py-1 text-[11px] rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800"
+                          className="w-full px-2 py-1 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800"
                         />
                         <input
                           type="text"
@@ -645,7 +645,7 @@ export const JournalPage: React.FC = () => {
                             }))
                           }
                           placeholder={t.journal.photoGps}
-                          className="w-full px-2 py-1 text-[11px] font-mono-num rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800"
+                          className="w-full px-2 py-1 text-xs font-mono-num rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800"
                         />
                       </div>
                       <button

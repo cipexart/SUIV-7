@@ -38,19 +38,50 @@ export const Sidebar: React.FC<SidebarProps> = ({
   const { t, isRTL } = useI18n();
   const { state, activeTab, setActiveTab } = useProject();
 
-  const navItems: { id: NavTab; label: string; Icon: React.FC<{ className?: string }> }[] = [
-    { id: 'dashboard', label: t.nav.dashboard, Icon: LayoutDashboard },
-    { id: 'gantt', label: t.nav.gantt, Icon: GanttChartSquare },
-    { id: 'bordereau', label: t.nav.bordereau, Icon: FileSpreadsheet },
-    { id: 'attachements', label: t.nav.attachements, Icon: ClipboardCheck },
-    { id: 'journal', label: t.nav.journal, Icon: BookOpen },
-    { id: 'essais', label: t.nav.essais, Icon: FlaskConical },
-    { id: 'nc', label: t.nav.nc, Icon: AlertOctagon },
-    { id: 'reunions', label: t.nav.reunions, Icon: Users },
-    { id: 'recolement', label: t.nav.recolement, Icon: FileCheck2 },
-    { id: 'rapports', label: t.nav.rapports, Icon: BarChart3 },
-    { id: 'marche', label: t.nav.marche, Icon: Briefcase },
-    { id: 'settings', label: t.nav.settings, Icon: Settings },
+  const navSections: {
+    key: string;
+    title: string;
+    items: { id: NavTab; label: string; tooltip?: string; Icon: React.FC<{ className?: string }> }[];
+  }[] = [
+    {
+      key: 'suivi',
+      title: t.navSections.suivi,
+      items: [
+        { id: 'dashboard', label: t.nav.dashboard, Icon: LayoutDashboard },
+        { id: 'gantt', label: t.nav.gantt, Icon: GanttChartSquare },
+        { id: 'bordereau', label: t.nav.bordereau, Icon: FileSpreadsheet },
+        {
+          id: 'attachements',
+          label: t.nav.attachements,
+          tooltip: t.nav.attachementsFull,
+          Icon: ClipboardCheck,
+        },
+        { id: 'journal', label: t.nav.journal, Icon: BookOpen },
+      ],
+    },
+    {
+      key: 'controle',
+      title: t.navSections.controle,
+      items: [
+        { id: 'essais', label: t.nav.essais, Icon: FlaskConical },
+        { id: 'nc', label: t.nav.nc, Icon: AlertOctagon },
+        { id: 'reunions', label: t.nav.reunions, Icon: Users },
+      ],
+    },
+    {
+      key: 'documents',
+      title: t.navSections.documents,
+      items: [
+        { id: 'recolement', label: t.nav.recolement, Icon: FileCheck2 },
+        { id: 'rapports', label: t.nav.rapports, Icon: BarChart3 },
+        { id: 'marche', label: t.nav.marche, Icon: Briefcase },
+      ],
+    },
+    {
+      key: 'configuration',
+      title: t.navSections.configuration,
+      items: [{ id: 'settings', label: t.nav.settings, Icon: Settings }],
+    },
   ];
 
   const handleSelect = (id: NavTab) => {
@@ -80,7 +111,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               <div className="font-bold text-sm text-slate-900 dark:text-slate-100 truncate">
                 {state.settings.officeName}
               </div>
-              <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+              <div className="text-xs text-slate-600 dark:text-slate-300 truncate font-mono-num">
                 {state.settings.marcheNo}
               </div>
             </div>
@@ -89,7 +120,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
         <button
           onClick={onToggleCollapse}
-          className="hidden lg:inline-flex p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-slate-100 transition-colors"
+          className="hidden lg:inline-flex p-1.5 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-slate-100 transition-colors"
           aria-label="Toggle sidebar"
         >
           {collapsed ? (
@@ -101,43 +132,53 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
         <button
           onClick={onCloseMobile}
-          className="lg:hidden p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
+          className="lg:hidden p-1.5 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
           aria-label="Close navigation"
         >
           <X className="h-5 w-5" />
         </button>
       </div>
 
-      {/* Navigation */}
-      <nav className="flex-1 overflow-y-auto px-2.5 py-3 space-y-1">
-        {navItems.map(({ id, label, Icon }) => {
-          const isActive = activeTab === id;
-          return (
-            <button
-              key={id}
-              onClick={() => handleSelect(id)}
-              title={collapsed ? label : undefined}
-              className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all duration-150 ${
-                isActive
-                  ? 'bg-[#0f2942] text-white dark:bg-orange-600 dark:text-white shadow-sm'
-                  : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800/80 hover:text-slate-900 dark:hover:text-white'
-              } ${collapsed ? 'justify-center px-2' : ''}`}
-            >
-              <Icon className="h-4.5 w-4.5 shrink-0" />
-              {!collapsed && <span className="truncate">{label}</span>}
-            </button>
-          );
-        })}
+      {/* Sectioned Navigation */}
+      <nav className="flex-1 min-h-0 overflow-y-auto px-2.5 py-2.5 space-y-3">
+        {navSections.map((section, idx) => (
+          <div key={section.key} className="space-y-0.5">
+            {!collapsed ? (
+              <div className="px-3 pb-1 text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                {section.title}
+              </div>
+            ) : (
+              idx > 0 && <div className="mx-2 my-1.5 border-t border-slate-200 dark:border-slate-800" />
+            )}
+            {section.items.map(({ id, label, tooltip, Icon }) => {
+              const isActive = activeTab === id;
+              return (
+                <button
+                  key={id}
+                  onClick={() => handleSelect(id)}
+                  title={tooltip || (collapsed ? label : undefined)}
+                  className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-sm font-medium transition-all duration-150 ${
+                    isActive
+                      ? 'bg-[#0f2942] text-white dark:bg-orange-600 dark:text-white shadow-sm'
+                      : 'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800/80 hover:text-slate-900 dark:hover:text-white'
+                  } ${collapsed ? 'justify-center px-2' : ''}`}
+                >
+                  <Icon className="h-4 w-4 shrink-0" />
+                  {!collapsed && <span className="truncate">{label}</span>}
+                </button>
+              );
+            })}
+          </div>
+        ))}
       </nav>
 
-      {/* Bottom Contract Reference */}
+      {/* Compact Bottom Contract Reference */}
       {!collapsed && (
-        <div className="p-3 border-t border-slate-200 dark:border-slate-800 text-xs text-slate-500 dark:text-slate-400">
-          <div className="flex items-center gap-1.5 font-medium text-slate-700 dark:text-slate-300 truncate">
+        <div className="px-3 py-2 shrink-0 border-t border-slate-200 dark:border-slate-800 text-xs text-slate-600 dark:text-slate-300 bg-slate-50/70 dark:bg-slate-900">
+          <div className="flex items-center gap-1.5 font-semibold text-slate-800 dark:text-slate-200 truncate">
             <FileText className="h-3.5 w-3.5 shrink-0 text-orange-600 dark:text-orange-400" />
             <span className="truncate">{state.settings.maitreOuvrage}</span>
           </div>
-          <div className="mt-0.5 truncate">{state.settings.entreprise}</div>
         </div>
       )}
     </div>

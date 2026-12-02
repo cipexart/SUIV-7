@@ -24,6 +24,7 @@ import {
   computeProjectKPIs,
   computeSCurveData,
   getArticleProgressPct,
+  getArticlesAsOfDate,
 } from '../lib/calculations';
 import {
   addDaysISO,
@@ -56,13 +57,20 @@ export const RapportsPage: React.FC = () => {
       ? addDaysISO(referenceDate, 7)
       : addDaysISO(referenceDate, 30);
 
+  const delayThresholdPct = state.settings.delayThresholdPct ?? 10;
+
+  const effectiveArticles = useMemo(
+    () => getArticlesAsOfDate(state.articles, state.attachements, referenceDate),
+    [state.articles, state.attachements, referenceDate]
+  );
+
   const kpis = useMemo(
     () => computeProjectKPIs(state, referenceDate),
     [state, referenceDate]
   );
   const lotStats = useMemo(
-    () => computeLotStats(state.lots, state.articles, referenceDate),
-    [state.lots, state.articles, referenceDate]
+    () => computeLotStats(state.lots, effectiveArticles, referenceDate, delayThresholdPct),
+    [state.lots, effectiveArticles, referenceDate, delayThresholdPct]
   );
   const sCurve = useMemo(
     () => computeSCurveData(state, referenceDate),
@@ -82,16 +90,16 @@ export const RapportsPage: React.FC = () => {
 
   const activeWorks = useMemo(
     () =>
-      state.articles
+      effectiveArticles
         .filter((a) => a.qtyRealized > 0)
         .sort((a, b) => getArticleProgressPct(b) - getArticleProgressPct(a))
         .slice(0, 12),
-    [state.articles]
+    [effectiveArticles]
   );
 
   const upcomingWorks = useMemo(
     () =>
-      state.articles
+      effectiveArticles
         .filter(
           (a) =>
             a.plannedStart <= nextHorizon &&
@@ -99,7 +107,7 @@ export const RapportsPage: React.FC = () => {
             getArticleProgressPct(a) < 100
         )
         .slice(0, 8),
-    [state.articles, nextHorizon, referenceDate]
+    [effectiveArticles, nextHorizon, referenceDate]
   );
 
   const galleryPhotos = useMemo(() => {
@@ -129,15 +137,15 @@ export const RapportsPage: React.FC = () => {
         margin={{ top: 8, right: 8, left: -12, bottom: 0 }}
       >
         <CartesianGrid strokeDasharray="3 3" stroke="#cbd5e1" strokeOpacity={0.45} />
-        <XAxis dataKey="label" tick={{ fontSize: 10, fill: '#475569' }} />
+        <XAxis dataKey="label" tick={{ fontSize: 12, fill: '#334155' }} />
         <YAxis
           domain={[0, 100]}
-          tick={{ fontSize: 10, fill: '#475569' }}
+          tick={{ fontSize: 12, fill: '#334155' }}
           tickFormatter={(v) => `${v}%`}
-          width={38}
+          width={42}
         />
         {!fixedSize && <Tooltip />}
-        <Legend wrapperStyle={{ fontSize: 10 }} />
+        <Legend wrapperStyle={{ fontSize: 12 }} />
         <Area
           type="monotone"
           dataKey="plannedPct"
@@ -188,12 +196,12 @@ export const RapportsPage: React.FC = () => {
         margin={{ top: 8, right: 8, left: -12, bottom: 0 }}
       >
         <CartesianGrid strokeDasharray="3 3" stroke="#cbd5e1" strokeOpacity={0.45} />
-        <XAxis dataKey="name" tick={{ fontSize: 10, fill: '#475569' }} />
+        <XAxis dataKey="name" tick={{ fontSize: 12, fill: '#334155' }} />
         <YAxis
           domain={[0, 100]}
-          tick={{ fontSize: 10, fill: '#475569' }}
+          tick={{ fontSize: 12, fill: '#334155' }}
           tickFormatter={(v) => `${v}%`}
-          width={38}
+          width={42}
         />
         {!fixedSize && (
           <Tooltip
@@ -422,7 +430,7 @@ export const RapportsPage: React.FC = () => {
               </div>
               <div>{state.settings.maitreOuvrage}</div>
               <div>{state.settings.entreprise}</div>
-              <div className="text-[11px] text-slate-500">
+              <div className="text-xs text-slate-700 dark:text-slate-300">
                 {t.dashboard.osLabel}: {formatDateDMY(state.settings.osDate)} ·{' '}
                 {t.dashboard.endLabel}: {formatDateDMY(kpis.contractualEndDate)}
               </div>
@@ -431,20 +439,26 @@ export const RapportsPage: React.FC = () => {
 
           {/* KPI Summary */}
           <section className="space-y-3 print-avoid-break">
-            <h3
-              className={`text-sm font-bold ${
-                printLayout ? 'text-slate-900' : 'text-slate-900 dark:text-slate-100'
-              }`}
-            >
-              {t.rapports.kpiSummary}
-            </h3>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3
+                className={`text-sm font-bold ${
+                  printLayout ? 'text-slate-900' : 'text-slate-900 dark:text-slate-100'
+                }`}
+              >
+                {t.rapports.kpiSummary}
+              </h3>
+              <span className="text-xs font-mono-num font-semibold text-slate-700 dark:text-slate-300">
+                {kpis.totalArticlesCount} {t.dashboard.articlesUnit} ({kpis.mainPrixCount}{' '}
+                {t.dashboard.prixUnit})
+              </span>
+            </div>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
               <div
                 className={`rounded-xl border p-3 ${
                   printLayout ? 'border-slate-300 bg-slate-50/70' : 'border-slate-200 dark:border-slate-800'
                 }`}
               >
-                <div className="text-slate-500">{t.dashboard.financialProgress}</div>
+                <div className="text-slate-600 dark:text-slate-300">{t.dashboard.financialProgress}</div>
                 <div className="text-lg font-bold font-mono-num mt-1 text-emerald-700">
                   {formatPercent(kpis.financialProgressPct, 2)}
                 </div>
@@ -454,8 +468,8 @@ export const RapportsPage: React.FC = () => {
                   printLayout ? 'border-slate-300 bg-slate-50/70' : 'border-slate-200 dark:border-slate-800'
                 }`}
               >
-                <div className="text-slate-500">{t.dashboard.timeProgress}</div>
-                <div className="text-lg font-bold font-mono-num mt-1">
+                <div className="text-slate-600 dark:text-slate-300">{t.dashboard.timeProgress}</div>
+                <div className="text-lg font-bold font-mono-num mt-1 text-slate-900 dark:text-slate-100">
                   {formatPercent(kpis.timeProgressPct, 1)}
                 </div>
               </div>
@@ -464,8 +478,8 @@ export const RapportsPage: React.FC = () => {
                   printLayout ? 'border-slate-300 bg-slate-50/70' : 'border-slate-200 dark:border-slate-800'
                 }`}
               >
-                <div className="text-slate-500">{t.dashboard.realizedHT}</div>
-                <div className="text-base font-bold font-mono-num mt-1">
+                <div className="text-slate-600 dark:text-slate-300">{t.dashboard.realizedHT}</div>
+                <div className="text-base font-bold font-mono-num mt-1 text-slate-900 dark:text-slate-100">
                   {formatCurrencyDH(kpis.totalRealizedHT, 0)}
                 </div>
               </div>
@@ -474,9 +488,21 @@ export const RapportsPage: React.FC = () => {
                   printLayout ? 'border-slate-300 bg-slate-50/70' : 'border-slate-200 dark:border-slate-800'
                 }`}
               >
-                <div className="text-slate-500">{t.dashboard.spiLabel}</div>
-                <div className="text-lg font-bold font-mono-num mt-1">
+                <div className="text-slate-600 dark:text-slate-300">{t.dashboard.spiLabel}</div>
+                <div
+                  className={`text-lg font-bold font-mono-num mt-1 ${
+                    kpis.spi >= 0.95
+                      ? 'text-emerald-700 dark:text-emerald-400'
+                      : kpis.spi >= 0.85
+                      ? 'text-amber-700 dark:text-amber-400'
+                      : 'text-red-700 dark:text-red-400'
+                  }`}
+                >
                   {formatMoroccanNumber(kpis.spi, 2)}
+                </div>
+                <div className="text-xs font-mono-num text-slate-700 dark:text-slate-300 mt-0.5">
+                  {t.dashboard.spiRealLabel} {formatPercent(kpis.financialProgressPct, 1)} /{' '}
+                  {t.dashboard.spiPlannedLabel} {formatPercent(kpis.plannedProgressAtTodayPct, 1)}
                 </div>
               </div>
             </div>
@@ -528,8 +554,13 @@ export const RapportsPage: React.FC = () => {
                       <td className="py-2 px-2 text-end font-mono-num font-bold">
                         {formatPercent(ls.progressPct, 1)}
                       </td>
-                      <td className="py-2 px-2 text-start text-[11px] text-slate-600">
-                        {(t.statuses as Record<string, string>)[ls.status]}
+                      <td className="py-2 px-2 text-start text-xs text-slate-700 dark:text-slate-300">
+                        <span>{(t.statuses as Record<string, string>)[ls.status]}</span>
+                        {ls.isLateToStart && (
+                          <span className="ms-1.5 inline-block px-1.5 py-0.5 rounded bg-orange-100 text-orange-800 text-xs font-semibold">
+                            {t.statuses.to_start}
+                          </span>
+                        )}
                       </td>
                     </tr>
                   ))}
@@ -674,7 +705,7 @@ export const RapportsPage: React.FC = () => {
                       <strong>{a.prixNo}</strong> ·{' '}
                       {lang === 'ar' ? a.designationAr : a.designationFr}
                     </span>
-                    <span className="font-mono-num text-slate-500 shrink-0">
+                    <span className="font-mono-num text-slate-700 dark:text-slate-300 shrink-0">
                       {formatDateDMY(a.plannedEnd)}
                     </span>
                   </li>
@@ -695,7 +726,7 @@ export const RapportsPage: React.FC = () => {
                       alt={p.caption}
                       className="h-28 w-full object-cover rounded-xl border border-slate-200"
                     />
-                    <div className="text-[11px] text-slate-500 truncate">
+                    <div className="text-xs text-slate-700 dark:text-slate-300 truncate font-mono-num">
                       {formatDateDMY(p.date)} · {p.caption}
                     </div>
                   </div>
@@ -718,8 +749,8 @@ export const RapportsPage: React.FC = () => {
                   }`}
                 >
                   <div className="font-bold">{t.rapports.visaBet}</div>
-                  <div className="text-[11px] text-slate-500">{state.settings.officeName}</div>
-                  <div className="pt-6 text-[10px] text-slate-400 border-t border-dashed border-slate-200">
+                  <div className="text-xs text-slate-700">{state.settings.officeName}</div>
+                  <div className="pt-6 text-xs text-slate-600 border-t border-dashed border-slate-200">
                     {t.rapports.signatureMention}
                   </div>
                 </div>
@@ -729,8 +760,8 @@ export const RapportsPage: React.FC = () => {
                   }`}
                 >
                   <div className="font-bold">{t.rapports.visaEnt}</div>
-                  <div className="text-[11px] text-slate-500">{state.settings.entreprise}</div>
-                  <div className="pt-6 text-[10px] text-slate-400 border-t border-dashed border-slate-200">
+                  <div className="text-xs text-slate-700">{state.settings.entreprise}</div>
+                  <div className="pt-6 text-xs text-slate-600 border-t border-dashed border-slate-200">
                     {t.rapports.signatureMention}
                   </div>
                 </div>
@@ -740,16 +771,16 @@ export const RapportsPage: React.FC = () => {
                   }`}
                 >
                   <div className="font-bold">{t.rapports.visaMo}</div>
-                  <div className="text-[11px] text-slate-500">{state.settings.maitreOuvrage}</div>
-                  <div className="pt-6 text-[10px] text-slate-400 border-t border-dashed border-slate-200">
+                  <div className="text-xs text-slate-700">{state.settings.maitreOuvrage}</div>
+                  <div className="pt-6 text-xs text-slate-600 border-t border-dashed border-slate-200">
                     {t.rapports.signatureMention}
                   </div>
                 </div>
               </div>
 
-              <footer className="flex flex-wrap items-center justify-between gap-2 text-[10px] text-slate-400 pt-2">
+              <footer className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600 pt-2">
                 <span>{t.rapports.printFooter}</span>
-                <span className="font-mono-num">
+                <span className="font-mono-num text-slate-700">
                   {state.settings.marcheNo} · {formatDateDMY(referenceDate)}
                 </span>
               </footer>

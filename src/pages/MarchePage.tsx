@@ -334,7 +334,7 @@ export const MarchePage: React.FC = () => {
                   <div className="font-bold text-slate-800 dark:text-slate-200">
                     {t.marche.provisionalAcceptance}
                   </div>
-                  <div className="text-slate-500 mt-0.5">
+                  <div className="text-slate-700 dark:text-slate-300 mt-0.5 font-mono-num">
                     À l'achèvement complet des travaux + essais conformes (prévue:{' '}
                     {formatDateDMY(contractualEndDate)}).
                   </div>
@@ -343,7 +343,7 @@ export const MarchePage: React.FC = () => {
                   <div className="font-bold text-slate-800 dark:text-slate-200">
                     {t.marche.finalAcceptance}
                   </div>
-                  <div className="text-slate-500 mt-0.5">
+                  <div className="text-slate-700 dark:text-slate-300 mt-0.5 font-mono-num">
                     À l'expiration du délai de garantie de {state.settings.delaiGarantieMonths}{' '}
                     {t.app.months} après la réception provisoire.
                   </div>

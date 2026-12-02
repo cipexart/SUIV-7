@@ -262,7 +262,7 @@ export const EssaisPage: React.FC = () => {
           <div className="overflow-x-auto">
             <table className="w-full text-start border-collapse text-xs">
               <thead>
-                <tr className="bg-slate-50 dark:bg-slate-800/70 border-b border-slate-200 dark:border-slate-800 text-[11px] font-bold text-slate-600 dark:text-slate-300">
+                <tr className="bg-slate-50 dark:bg-slate-800/70 border-b border-slate-200 dark:border-slate-800 text-xs font-bold text-slate-700 dark:text-slate-200">
                   <th className="p-3 text-start">{t.app.date}</th>
                   <th className="p-3 text-start">{t.essais.testType}</th>
                   <th className="p-3 text-start">{t.app.location}</th>
@@ -284,12 +284,12 @@ export const EssaisPage: React.FC = () => {
                       <div className="font-bold text-slate-900 dark:text-slate-100">
                         {lang === 'ar' ? lt.titleAr : lt.titleFr}
                       </div>
-                      <div className="text-[11px] text-slate-500">
+                      <div className="text-xs text-slate-600 dark:text-slate-300">
                         {(t.essais.types as Record<string, string>)[lt.type]}
                       </div>
                       {lt.attachmentName && (
-                        <div className="mt-1 inline-flex items-center gap-1 text-[11px] text-sky-600 dark:text-sky-400">
-                          <FileText className="h-3 w-3" />
+                        <div className="mt-1 inline-flex items-center gap-1 text-xs text-sky-700 dark:text-sky-400">
+                          <FileText className="h-3.5 w-3.5" />
                           <span>{lt.attachmentName}</span>
                         </div>
                       )}
@@ -342,7 +342,7 @@ export const EssaisPage: React.FC = () => {
           <div className="overflow-x-auto">
             <table className="w-full text-start border-collapse text-xs">
               <thead>
-                <tr className="bg-slate-50 dark:bg-slate-800/70 border-b border-slate-200 dark:border-slate-800 text-[11px] font-bold text-slate-600 dark:text-slate-300">
+                <tr className="bg-slate-50 dark:bg-slate-800/70 border-b border-slate-200 dark:border-slate-800 text-xs font-bold text-slate-700 dark:text-slate-200">
                   <th className="p-3 text-start">{t.bordereau.designation}</th>
                   <th className="p-3 text-start">{t.essais.supplier}</th>
                   <th className="p-3 text-start">{t.essais.referenceDoc}</th>
@@ -362,10 +362,10 @@ export const EssaisPage: React.FC = () => {
                       {lang === 'ar' ? m.materialNameAr : m.materialNameFr}
                     </td>
                     <td className="p-3 text-slate-600 dark:text-slate-300">{m.supplier}</td>
-                    <td className="p-3 font-mono-num text-slate-600 dark:text-slate-400">
+                    <td className="p-3 font-mono-num text-slate-800 dark:text-slate-200 font-medium">
                       {m.referenceDoc}
                     </td>
-                    <td className="p-3 font-mono-num">{formatDateDMY(m.submissionDate)}</td>
+                    <td className="p-3 font-mono-num text-slate-800 dark:text-slate-200">{formatDateDMY(m.submissionDate)}</td>
                     <td className="p-3">
                       <div className="flex items-center gap-2">
                         <StatusBadge status={m.status} />
@@ -378,7 +378,7 @@ export const EssaisPage: React.FC = () => {
                                 e.target.value === 'approuve' ? getTodayISO() : m.approvalDate,
                             })
                           }
-                          className="px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-[11px]"
+                          className="px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs"
                         >
                           <option value="en_attente">{t.statuses.en_attente}</option>
                           <option value="approuve">{t.statuses.approuve}</option>

@@ -190,7 +190,7 @@ export const PhotoDossierView: React.FC<PhotoDossierViewProps> = ({ onBack }) =>
             <div className="text-xs font-mono-num text-slate-700 space-y-1 sm:text-end shrink-0">
               <div>{state.settings.maitreOuvrage}</div>
               <div>{state.settings.entreprise}</div>
-              <div className="text-[11px] text-slate-500">
+              <div className="text-xs text-slate-700">
                 {t.app.date}: {formatDateDMY(getTodayISO())}
               </div>
             </div>
@@ -268,7 +268,7 @@ export const PhotoDossierView: React.FC<PhotoDossierViewProps> = ({ onBack }) =>
                           )}
                         </div>
 
-                        <div className="inline-flex items-center gap-1 text-[11px] font-mono-num text-slate-700">
+                        <div className="inline-flex items-center gap-1 text-xs font-mono-num text-slate-800">
                           <MapPin className="h-3.5 w-3.5 text-orange-600 shrink-0" />
                           <span>{entry.geoLocation || t.journal.gpsNotRecorded}</span>
                         </div>
@@ -299,8 +299,8 @@ export const PhotoDossierView: React.FC<PhotoDossierViewProps> = ({ onBack }) =>
                             </div>
                             <figcaption className="p-3 space-y-1.5 text-xs flex-1 flex flex-col justify-between">
                               <div>
-                                <div className="flex items-center justify-between gap-2 text-[11px] text-slate-500 font-mono-num">
-                                  <span className="font-bold text-slate-800">
+                                <div className="flex items-center justify-between gap-2 text-xs text-slate-700 font-mono-num">
+                                  <span className="font-bold text-slate-900">
                                     #{String(runningPhotoNum).padStart(2, '0')}
                                   </span>
                                   <span>{formatDateDMY(entry.date)}</span>
@@ -309,8 +309,8 @@ export const PhotoDossierView: React.FC<PhotoDossierViewProps> = ({ onBack }) =>
                                   {ph.caption || `Photo #${runningPhotoNum}`}
                                 </div>
                               </div>
-                              <div className="pt-1.5 border-t border-slate-100 flex items-center gap-1.5 text-[11px] font-mono-num text-slate-600">
-                                <MapPin className="h-3 w-3 text-sky-700 shrink-0" />
+                              <div className="pt-1.5 border-t border-slate-100 flex items-center gap-1.5 text-xs font-mono-num text-slate-700">
+                                <MapPin className="h-3.5 w-3.5 text-sky-700 shrink-0" />
                                 <span className="truncate">{gps}</span>
                               </div>
                             </figcaption>
@@ -329,32 +329,32 @@ export const PhotoDossierView: React.FC<PhotoDossierViewProps> = ({ onBack }) =>
             <div className="grid grid-cols-1 sm:grid-cols-3 print:grid-cols-3 gap-4 text-xs">
               <div className="rounded-xl border border-slate-300 p-3 min-h-[92px] flex flex-col justify-between">
                 <div className="font-bold">{t.rapports.visaBet}</div>
-                <div className="text-[11px] text-slate-500">{state.settings.officeName}</div>
-                <div className="pt-5 text-[10px] text-slate-400 border-t border-dashed border-slate-200">
+                <div className="text-xs text-slate-700">{state.settings.officeName}</div>
+                <div className="pt-5 text-xs text-slate-600 border-t border-dashed border-slate-200">
                   {t.rapports.signatureMention}
                 </div>
               </div>
               <div className="rounded-xl border border-slate-300 p-3 min-h-[92px] flex flex-col justify-between">
                 <div className="font-bold">{t.rapports.visaEnt}</div>
-                <div className="text-[11px] text-slate-500">{state.settings.entreprise}</div>
-                <div className="pt-5 text-[10px] text-slate-400 border-t border-dashed border-slate-200">
+                <div className="text-xs text-slate-700">{state.settings.entreprise}</div>
+                <div className="pt-5 text-xs text-slate-600 border-t border-dashed border-slate-200">
                   {t.rapports.signatureMention}
                 </div>
               </div>
               <div className="rounded-xl border border-slate-300 p-3 min-h-[92px] flex flex-col justify-between">
                 <div className="font-bold">{t.rapports.visaMo}</div>
-                <div className="text-[11px] text-slate-500">{state.settings.maitreOuvrage}</div>
-                <div className="pt-5 text-[10px] text-slate-400 border-t border-dashed border-slate-200">
+                <div className="text-xs text-slate-700">{state.settings.maitreOuvrage}</div>
+                <div className="pt-5 text-xs text-slate-600 border-t border-dashed border-slate-200">
                   {t.rapports.signatureMention}
                 </div>
               </div>
             </div>
 
-            <footer className="flex flex-wrap items-center justify-between gap-2 text-[10px] text-slate-400">
+            <footer className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
               <span>
                 {t.journal.photoDossierTitle} · {t.journal.groupByDay}
               </span>
-              <span className="font-mono-num">
+              <span className="font-mono-num text-slate-700">
                 {state.settings.marcheNo} · {formatDateDMY(getTodayISO())}
               </span>
             </footer>

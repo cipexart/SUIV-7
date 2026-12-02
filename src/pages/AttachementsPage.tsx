@@ -33,20 +33,28 @@ export const AttachementsPage: React.FC = () => {
   } = useProject();
   const { lang, t, isRTL } = useI18n();
 
+  const [statusFilter, setStatusFilter] = useState<'all' | AttachementStatus>('all');
   const [selectedId, setSelectedId] = useState<string>(
     () => state.attachements[state.attachements.length - 1]?.id || ''
   );
 
   useEffect(() => {
-    if (
-      navigationTarget &&
-      navigationTarget.tab === 'attachements' &&
-      navigationTarget.type === 'attachement'
-    ) {
+    if (!navigationTarget || navigationTarget.tab !== 'attachements') return;
+    if (navigationTarget.type === 'attachement') {
+      setStatusFilter('all');
       setSelectedId(navigationTarget.id);
       clearNavigationTarget();
+    } else if (navigationTarget.attachementStatus) {
+      const targetSt = navigationTarget.attachementStatus;
+      setStatusFilter(targetSt);
+      const firstMatch =
+        targetSt === 'all'
+          ? state.attachements[state.attachements.length - 1]
+          : state.attachements.find((a) => a.status === targetSt);
+      if (firstMatch) setSelectedId(firstMatch.id);
+      clearNavigationTarget();
     }
-  }, [navigationTarget, clearNavigationTarget]);
+  }, [navigationTarget, state.attachements, clearNavigationTarget]);
 
   // Create/Edit Attachement Modal
   const [editingAtt, setEditingAtt] = useState<Attachement | null>(null);
@@ -71,9 +79,20 @@ export const AttachementsPage: React.FC = () => {
   // Edit Line Modal
   const [editingLine, setEditingLine] = useState<AttachementLine | null>(null);
 
+  const visibleAttachements = useMemo(
+    () =>
+      statusFilter === 'all'
+        ? state.attachements
+        : state.attachements.filter((a) => a.status === statusFilter),
+    [state.attachements, statusFilter]
+  );
+
   const selectedAtt = useMemo(
-    () => state.attachements.find((a) => a.id === selectedId) || state.attachements[0],
-    [state.attachements, selectedId]
+    () =>
+      visibleAttachements.find((a) => a.id === selectedId) ||
+      visibleAttachements[0] ||
+      undefined,
+    [visibleAttachements, selectedId]
   );
 
   const articleMap = useMemo(
@@ -196,21 +215,40 @@ export const AttachementsPage: React.FC = () => {
     <div className="space-y-4 animate-page-in">
       {/* Top Bar */}
       <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 flex flex-wrap items-center justify-between gap-3 no-print">
-        <div className="flex flex-wrap items-center gap-2">
-          {state.attachements.map((att) => (
-            <button
-              key={att.id}
-              onClick={() => setSelectedId(att.id)}
-              className={`px-3.5 py-2 rounded-xl text-xs font-bold border transition-colors flex items-center gap-2 ${
-                selectedAtt?.id === att.id
-                  ? 'bg-[#0f2942] text-white border-[#0f2942] dark:bg-orange-600 dark:border-orange-600'
-                  : 'border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800'
-              }`}
-            >
-              <span>{att.number}</span>
-              <span className="opacity-75 font-mono-num">{formatDateDMY(att.date)}</span>
-            </button>
-          ))}
+        <div className="flex flex-wrap items-center gap-2.5">
+          <div className="inline-flex items-center gap-1 p-1 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs">
+            {(['all', 'valide', 'soumis', 'brouillon'] as const).map((st) => (
+              <button
+                key={st}
+                type="button"
+                onClick={() => setStatusFilter(st)}
+                className={`px-2.5 py-1.5 rounded-lg font-semibold transition-colors ${
+                  statusFilter === st
+                    ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-xs'
+                    : 'text-slate-700 dark:text-slate-300'
+                }`}
+              >
+                {st === 'all' ? t.app.all : (t.statuses as Record<string, string>)[st]}
+              </button>
+            ))}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            {visibleAttachements.map((att) => (
+              <button
+                key={att.id}
+                onClick={() => setSelectedId(att.id)}
+                className={`px-3.5 py-2 rounded-xl text-xs font-bold border transition-colors flex items-center gap-2 ${
+                  selectedAtt?.id === att.id
+                    ? 'bg-[#0f2942] text-white border-[#0f2942] dark:bg-orange-600 dark:border-orange-600'
+                    : 'border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800'
+                }`}
+              >
+                <span>{att.number}</span>
+                <span className="opacity-85 font-mono-num">{formatDateDMY(att.date)}</span>
+              </button>
+            ))}
+          </div>
         </div>
 
         <button
@@ -302,7 +340,7 @@ export const AttachementsPage: React.FC = () => {
               <div className="overflow-x-auto">
                 <table className="w-full text-start border-collapse text-xs">
                   <thead>
-                    <tr className="border-b border-slate-200 dark:border-slate-800 text-[11px] font-bold text-slate-500 dark:text-slate-400">
+                    <tr className="border-b border-slate-200 dark:border-slate-800 text-xs font-bold text-slate-700 dark:text-slate-200">
                       <th className="py-2 px-2 text-start">{t.bordereau.prixNo}</th>
                       <th className="py-2 px-2 text-start">{t.bordereau.designation}</th>
                       <th className="py-2 px-2 text-center">{t.bordereau.unit}</th>
@@ -316,7 +354,7 @@ export const AttachementsPage: React.FC = () => {
                   <tbody>
                     {selectedAtt.lines.length === 0 ? (
                       <tr>
-                        <td colSpan={8} className="py-8 text-center text-slate-400">
+                        <td colSpan={8} className="py-8 text-center text-slate-600 dark:text-slate-300">
                           {t.attachements.noLines}
                         </td>
                       </tr>
@@ -330,26 +368,28 @@ export const AttachementsPage: React.FC = () => {
                             key={line.id}
                             className="border-b border-slate-100 dark:border-slate-800/70"
                           >
-                            <td className="py-2.5 px-2 font-mono-num font-bold">{art.prixNo}</td>
+                            <td className="py-2.5 px-2 font-mono-num font-bold text-slate-900 dark:text-slate-100">
+                              {art.prixNo}
+                            </td>
                             <td className="py-2.5 px-2">
                               <div className="font-medium text-slate-900 dark:text-slate-100">
                                 {lang === 'ar' ? art.designationAr : art.designationFr}
                               </div>
                               {line.notes && (
-                                <div className="text-[11px] text-slate-500">{line.notes}</div>
+                                <div className="text-xs text-slate-600 dark:text-slate-300">{line.notes}</div>
                               )}
                             </td>
                             <td className="py-2.5 px-2 text-center">{art.unit}</td>
-                            <td className="py-2.5 px-2 text-end font-mono-num font-semibold">
+                            <td className="py-2.5 px-2 text-end font-mono-num font-semibold text-slate-900 dark:text-slate-100">
                               {formatMoroccanNumber(line.qtyPeriod, 2)}
                             </td>
-                            <td className="py-2.5 px-2 text-end font-mono-num">
+                            <td className="py-2.5 px-2 text-end font-mono-num text-slate-800 dark:text-slate-200">
                               {formatMoroccanNumber(art.puHT, 2)}
                             </td>
                             <td className="py-2.5 px-2 text-end font-mono-num font-bold text-emerald-700 dark:text-emerald-400">
                               {formatMoroccanNumber(amt, 2)}
                             </td>
-                            <td className="py-2.5 px-2 text-slate-600 dark:text-slate-300">
+                            <td className="py-2.5 px-2 text-slate-700 dark:text-slate-200">
                               {line.location || '—'}
                             </td>
                             <td className="py-2.5 px-2 text-end no-print whitespace-nowrap">
@@ -357,7 +397,7 @@ export const AttachementsPage: React.FC = () => {
                                 <button
                                   type="button"
                                   onClick={() => setEditingLine({ ...line })}
-                                  className="p-1.5 rounded-lg text-slate-400 hover:text-sky-600 hover:bg-sky-50 dark:hover:bg-sky-950/40"
+                                  className="p-1.5 rounded-lg text-slate-500 hover:text-sky-600 hover:bg-sky-50 dark:hover:bg-sky-950/40"
                                   title={t.app.edit}
                                 >
                                   <Pencil className="h-3.5 w-3.5" />
@@ -379,7 +419,7 @@ export const AttachementsPage: React.FC = () => {
                 className="pt-3 border-t border-slate-100 dark:border-slate-800 grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end no-print"
               >
                 <div className="sm:col-span-5">
-                  <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1">
                     {t.bordereau.designation}
                   </label>
                   <select
@@ -395,7 +435,7 @@ export const AttachementsPage: React.FC = () => {
                   </select>
                 </div>
                 <div className="sm:col-span-2">
-                  <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1">
                     {t.attachements.qtyPeriod}
                   </label>
                   <input
@@ -411,7 +451,7 @@ export const AttachementsPage: React.FC = () => {
                   />
                 </div>
                 <div className="sm:col-span-3">
-                  <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1">
                     {t.app.location}
                   </label>
                   <input
@@ -441,23 +481,25 @@ export const AttachementsPage: React.FC = () => {
                   <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
                     {t.attachements.decompteTitle}
                   </h3>
-                  <p className="text-xs text-slate-500 mt-0.5">{decompte.number}</p>
+                  <p className="text-xs font-semibold text-slate-700 dark:text-slate-300 mt-0.5">
+                    {decompte.number}
+                  </p>
                 </div>
 
                 <div className="space-y-2.5 text-xs">
                   <div className="flex justify-between gap-2">
-                    <span className="text-slate-600 dark:text-slate-400">
+                    <span className="text-slate-700 dark:text-slate-300">
                       {t.attachements.cumulTravauxHT}
                     </span>
-                    <span className="font-mono-num font-semibold">
+                    <span className="font-mono-num font-bold text-slate-900 dark:text-slate-100">
                       {formatCurrencyDH(decompte.cumulTravauxHT)}
                     </span>
                   </div>
                   <div className="flex justify-between gap-2">
-                    <span className="text-slate-600 dark:text-slate-400">
+                    <span className="text-slate-700 dark:text-slate-300">
                       {t.attachements.previousTravauxHT}
                     </span>
-                    <span className="font-mono-num text-slate-500">
+                    <span className="font-mono-num font-semibold text-slate-700 dark:text-slate-200">
                       - {formatCurrencyDH(decompte.previousTravauxHT)}
                     </span>
                   </div>

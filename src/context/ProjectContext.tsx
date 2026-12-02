@@ -21,6 +21,7 @@ import {
   autoGenerateScheduleDates,
   syncRealizedFromValidatedAttachements,
 } from '../lib/calculations';
+import { getTodayISO } from '../lib/formatters';
 
 const STORAGE_KEY = 'vrd_atalayoun_state_v1';
 const THEME_KEY = 'vrd_atalayoun_theme_v1';
@@ -37,6 +38,7 @@ interface ProjectContextValue {
   lang: Language;
   theme: Theme;
   activeTab: NavTab;
+  situationDate: string;
   globalSearch: string;
   navigationTarget: NavigationTarget | null;
   toasts: ToastItem[];
@@ -45,6 +47,7 @@ interface ProjectContextValue {
   setTheme: (t: Theme) => void;
   toggleTheme: () => void;
   setActiveTab: (tab: NavTab) => void;
+  setSituationDate: (dateISO: string) => void;
   setGlobalSearch: (q: string) => void;
   navigateToTarget: (target: Omit<NavigationTarget, 'timestamp'>) => void;
   clearNavigationTarget: () => void;
@@ -93,7 +96,13 @@ function loadInitialState(): VRDProjectState {
     if (raw) {
       const parsed = JSON.parse(raw) as VRDProjectState;
       if (parsed && parsed.settings && Array.isArray(parsed.articles) && parsed.articles.length > 0) {
-        return parsed;
+        return {
+          ...parsed,
+          settings: {
+            ...parsed.settings,
+            delayThresholdPct: parsed.settings.delayThresholdPct ?? 10,
+          },
+        };
       }
     }
   } catch {
@@ -116,9 +125,14 @@ export const ProjectProvider: React.FC<{ children: React.ReactNode }> = ({ child
   });
 
   const [activeTab, setActiveTab] = useState<NavTab>('dashboard');
+  const [situationDate, setSituationDateState] = useState<string>(() => getTodayISO());
   const [globalSearch, setGlobalSearch] = useState('');
   const [navigationTarget, setNavigationTarget] = useState<NavigationTarget | null>(null);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
+
+  const setSituationDate = useCallback((dateISO: string) => {
+    setSituationDateState(dateISO || getTodayISO());
+  }, []);
 
   // Persist project state in localStorage
   useEffect(() => {
@@ -423,6 +437,7 @@ export const ProjectProvider: React.FC<{ children: React.ReactNode }> = ({ child
         lang,
         theme,
         activeTab,
+        situationDate,
         globalSearch,
         navigationTarget,
         toasts,
@@ -431,6 +446,7 @@ export const ProjectProvider: React.FC<{ children: React.ReactNode }> = ({ child
         setTheme,
         toggleTheme,
         setActiveTab,
+        setSituationDate,
         setGlobalSearch,
         navigateToTarget,
         clearNavigationTarget,

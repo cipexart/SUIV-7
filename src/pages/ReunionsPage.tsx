@@ -162,7 +162,7 @@ export const ReunionsPage: React.FC = () => {
                   </h3>
                 </div>
                 <div className="flex items-center gap-2">
-                  <span className="font-mono-num text-slate-500">{formatDateDMY(pv.date)}</span>
+                  <span className="font-mono-num text-slate-700 dark:text-slate-300 font-semibold">{formatDateDMY(pv.date)}</span>
                   <button
                     type="button"
                     onClick={() => openEditPV(pv)}
@@ -243,7 +243,7 @@ export const ReunionsPage: React.FC = () => {
                         </span>
                       </button>
                       <div className="flex items-center gap-2 shrink-0">
-                        <span className="text-[11px] text-slate-500 font-mono-num">
+                        <span className="text-xs text-slate-700 dark:text-slate-300 font-mono-num">
                           {act.responsible} · {formatDateDMY(act.dueDate)}
                         </span>
                         <button

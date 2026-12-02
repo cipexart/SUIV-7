@@ -18,7 +18,7 @@ export const ConfirmDeleteButton: React.FC<ConfirmDeleteButtonProps> = ({
 
   if (confirming) {
     return (
-      <span className="inline-flex items-center gap-1 bg-red-50 dark:bg-red-950/60 border border-red-200 dark:border-red-800 rounded-lg px-1.5 py-0.5 text-[11px] shrink-0">
+      <span className="inline-flex items-center gap-1 bg-red-50 dark:bg-red-950/60 border border-red-200 dark:border-red-800 rounded-lg px-1.5 py-0.5 text-xs shrink-0">
         <button
           type="button"
           onClick={(e) => {

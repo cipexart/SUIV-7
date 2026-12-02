@@ -229,6 +229,7 @@ export function createSeedProjectState(): VRDProjectState {
     },
     defaultLang: 'fr',
     defaultTheme: 'light',
+    delayThresholdPct: 10,
   };
 
   const baseArticles: Article[] = RAW_ARTICLES.map((r) => ({

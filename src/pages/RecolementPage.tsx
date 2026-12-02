@@ -130,7 +130,7 @@ export const RecolementPage: React.FC = () => {
         <div className="overflow-x-auto">
           <table className="w-full text-start border-collapse text-xs">
             <thead>
-              <tr className="bg-slate-50 dark:bg-slate-800/70 border-b border-slate-200 dark:border-slate-800 text-[11px] font-bold text-slate-600 dark:text-slate-300">
+              <tr className="bg-slate-50 dark:bg-slate-800/70 border-b border-slate-200 dark:border-slate-800 text-xs font-bold text-slate-700 dark:text-slate-200">
                 <th className="p-3 text-start">{t.recolement.reference}</th>
                 <th className="p-3 text-start">{t.recolement.category}</th>
                 <th className="p-3 text-start">{t.bordereau.designation}</th>
@@ -163,7 +163,7 @@ export const RecolementPage: React.FC = () => {
                             updatedDate: getTodayISO(),
                           })
                         }
-                        className="px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-[11px]"
+                        className="px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs"
                       >
                         <option value="manquant">{t.statuses.manquant}</option>
                         <option value="en_preparation">{t.statuses.en_preparation}</option>
@@ -172,7 +172,7 @@ export const RecolementPage: React.FC = () => {
                       </select>
                     </div>
                   </td>
-                  <td className="p-3 font-mono-num text-slate-500">
+                  <td className="p-3 font-mono-num text-slate-800 dark:text-slate-200">
                     {formatDateDMY(doc.updatedDate)}
                   </td>
                   <td className="p-3 text-slate-500 dark:text-slate-400">{doc.notes}</td>

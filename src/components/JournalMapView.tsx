@@ -389,7 +389,7 @@ export const JournalMapView: React.FC<JournalMapViewProps> = ({
                   <span
                     key={`lat-lbl-${tick.ratio}`}
                     style={{ top: `${tick.ratio}%` }}
-                    className="absolute left-2 -translate-y-1/2 text-[10px] font-mono-num text-slate-400 dark:text-slate-500 pointer-events-none select-none bg-slate-50/80 dark:bg-slate-950/80 px-1 rounded"
+                    className="absolute left-2 -translate-y-1/2 text-xs font-mono-num text-slate-700 dark:text-slate-300 pointer-events-none select-none bg-slate-50/90 dark:bg-slate-950/90 px-1 rounded"
                   >
                     {tick.label} N
                   </span>
@@ -398,23 +398,23 @@ export const JournalMapView: React.FC<JournalMapViewProps> = ({
                   <span
                     key={`lng-lbl-${tick.ratio}`}
                     style={{ left: `${tick.ratio}%` }}
-                    className="absolute bottom-2 -translate-x-1/2 text-[10px] font-mono-num text-slate-400 dark:text-slate-500 pointer-events-none select-none bg-slate-50/80 dark:bg-slate-950/80 px-1 rounded"
+                    className="absolute bottom-2 -translate-x-1/2 text-xs font-mono-num text-slate-700 dark:text-slate-300 pointer-events-none select-none bg-slate-50/90 dark:bg-slate-950/90 px-1 rounded"
                   >
                     {tick.label}
                   </span>
                 ))}
 
                 {/* Cartographic Context Labels */}
-                <span className="absolute top-3 left-1/2 -translate-x-1/2 text-[10px] font-semibold tracking-wide text-sky-700/70 dark:text-sky-300/60 pointer-events-none">
+                <span className="absolute top-3 left-1/2 -translate-x-1/2 text-xs font-semibold tracking-wide text-sky-800/80 dark:text-sky-300/80 pointer-events-none">
                   Lagune de Marchica · Atalayoun
                 </span>
 
                 {/* North Compass & Metric Scale */}
-                <div className="absolute top-3 right-3 flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white/90 dark:bg-slate-900/90 border border-slate-200 dark:border-slate-700 text-[10px] font-mono-num font-bold text-slate-700 dark:text-slate-200 pointer-events-none">
+                <div className="absolute top-3 right-3 flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white/90 dark:bg-slate-900/90 border border-slate-200 dark:border-slate-700 text-xs font-mono-num font-bold text-slate-800 dark:text-slate-100 pointer-events-none">
                   <Compass className="h-3.5 w-3.5 text-orange-600" />
                   <span>N</span>
                 </div>
-                <div className="absolute bottom-3 right-3 px-2.5 py-1 rounded-lg bg-white/90 dark:bg-slate-900/90 border border-slate-200 dark:border-slate-700 text-[10px] font-mono-num text-slate-600 dark:text-slate-300 pointer-events-none">
+                <div className="absolute bottom-3 right-3 px-2.5 py-1 rounded-lg bg-white/90 dark:bg-slate-900/90 border border-slate-200 dark:border-slate-700 text-xs font-mono-num text-slate-800 dark:text-slate-200 pointer-events-none">
                   <div className="flex items-center justify-between gap-4 mb-0.5">
                     <span>0</span>
                     <span>100 m</span>
@@ -457,7 +457,7 @@ export const JournalMapView: React.FC<JournalMapViewProps> = ({
                             referrerPolicy="no-referrer"
                           />
                           {pin.photos.length > 1 && (
-                            <span className="absolute -top-2 -right-2 h-5 min-w-[20px] px-1 rounded-full bg-orange-600 text-white text-[10px] font-bold font-mono-num flex items-center justify-center shadow">
+                            <span className="absolute -top-2 -right-2 h-5 min-w-[20px] px-1 rounded-full bg-orange-600 text-white text-xs font-bold font-mono-num flex items-center justify-center shadow">
                               {pin.photos.length}
                             </span>
                           )}
@@ -514,7 +514,7 @@ export const JournalMapView: React.FC<JournalMapViewProps> = ({
                       {activeEntry.workersCount}
                     </span>
                   </div>
-                  <div className="inline-flex items-center gap-1.5 text-[11px] font-mono-num text-sky-700 dark:text-sky-400">
+                  <div className="inline-flex items-center gap-1.5 text-xs font-mono-num text-sky-700 dark:text-sky-400">
                     <MapPin className="h-3.5 w-3.5 text-orange-600 shrink-0" />
                     <span>{activePhotoItem?.gpsLabel || activePin.gpsLabel}</span>
                   </div>
@@ -570,7 +570,7 @@ export const JournalMapView: React.FC<JournalMapViewProps> = ({
                       {activePhotoItem.photo.caption || formatDateDMY(activeEntry.date)}
                     </span>
                     {activePin.photos.length > 1 && (
-                      <span className="font-mono-num text-[11px] text-slate-500 shrink-0">
+                      <span className="font-mono-num text-xs font-semibold text-slate-700 dark:text-slate-200 shrink-0">
                         {photoSlideIdx + 1} / {activePin.photos.length}
                       </span>
                     )}
@@ -594,7 +594,7 @@ export const JournalMapView: React.FC<JournalMapViewProps> = ({
                 </div>
 
                 {activeEntry.articleIds.length > 0 && (
-                  <div className="text-[11px] text-sky-700 dark:text-sky-400 font-medium">
+                  <div className="text-xs text-sky-700 dark:text-sky-400 font-medium font-mono-num">
                     {t.journal.linkedArticles}:{' '}
                     {activeEntry.articleIds
                       .map((id) => articleMap.get(id)?.prixNo)
@@ -616,7 +616,7 @@ export const JournalMapView: React.FC<JournalMapViewProps> = ({
           {/* Quick Pin Switcher Strip */}
           {pins.length > 1 && (
             <div className="pt-3 border-t border-slate-100 dark:border-slate-800 space-y-1.5">
-              <div className="text-[11px] font-bold text-slate-500 dark:text-slate-400">
+              <div className="text-xs font-bold text-slate-700 dark:text-slate-300">
                 {t.journal.geotaggedItems} ({pins.length})
               </div>
               <div className="flex flex-wrap gap-1.5">
@@ -625,10 +625,10 @@ export const JournalMapView: React.FC<JournalMapViewProps> = ({
                     key={pin.id}
                     type="button"
                     onClick={() => handleSelectPin(pin.id)}
-                    className={`px-2.5 py-1 rounded-lg text-[11px] font-mono-num font-semibold border transition-colors ${
+                    className={`px-2.5 py-1 rounded-lg text-xs font-mono-num font-semibold border transition-colors ${
                       activePin?.id === pin.id
                         ? 'bg-[#0f2942] text-white border-[#0f2942] dark:bg-orange-600 dark:border-orange-600'
-                        : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800'
+                        : 'border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800'
                     }`}
                   >
                     {formatDateDMY(pin.entries[0].date)}

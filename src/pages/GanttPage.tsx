@@ -15,8 +15,10 @@ import { useI18n } from '../hooks/useI18n';
 import {
   getArticleMarketAmount,
   getArticleProgressPct,
+  getArticlesAsOfDate,
   getArticleStatus,
   getContractDates,
+  isArticleLateToStart,
 } from '../lib/calculations';
 import {
   addDaysISO,
@@ -35,6 +37,7 @@ type ZoomMode = 'day' | 'week' | 'month';
 export const GanttPage: React.FC = () => {
   const {
     state,
+    situationDate,
     navigationTarget,
     clearNavigationTarget,
     updateArticle,
@@ -65,6 +68,12 @@ export const GanttPage: React.FC = () => {
 
   const timelineRef = useRef<HTMLDivElement>(null);
   const today = getTodayISO();
+  const delayThresholdPct = state.settings.delayThresholdPct ?? 10;
+
+  const effectiveArticles = useMemo(
+    () => getArticlesAsOfDate(state.articles, state.attachements, situationDate),
+    [state.articles, state.attachements, situationDate]
+  );
 
   useEffect(() => {
     if (!navigationTarget || navigationTarget.tab !== 'gantt' || navigationTarget.type !== 'article') {
@@ -108,7 +117,7 @@ export const GanttPage: React.FC = () => {
   const rows: GanttRow[] = useMemo(() => {
     const list: GanttRow[] = [];
     for (const lot of state.lots) {
-      const lotArts = state.articles.filter(
+      const lotArts = effectiveArticles.filter(
         (a) => a.lotId === lot.id && (!showCriticalOnly || a.isCritical)
       );
       if (showCriticalOnly && lotArts.length === 0) continue;
@@ -124,7 +133,7 @@ export const GanttPage: React.FC = () => {
       }
     }
     return list;
-  }, [state.lots, state.articles, collapsedLots, lang, showCriticalOnly]);
+  }, [state.lots, effectiveArticles, collapsedLots, lang, showCriticalOnly]);
 
   const rowHeight = 40;
 
@@ -241,7 +250,7 @@ export const GanttPage: React.FC = () => {
     paused: '#ea580c',
   };
 
-  const todayX = dateToX(today);
+  const todayX = dateToX(situationDate);
 
   const toggleAllLots = () => {
     const anyOpen = state.lots.some((l) => !collapsedLots[l.id]);
@@ -358,7 +367,7 @@ export const GanttPage: React.FC = () => {
             {t.app.today}
           </span>
         </div>
-        <span className="text-[11px] text-slate-400">{t.gantt.dragHint}</span>
+        <span className="text-xs text-slate-600 dark:text-slate-300">{t.gantt.dragHint}</span>
       </div>
 
       {/* Interactive Split Gantt Canvas */}
@@ -403,6 +412,7 @@ export const GanttPage: React.FC = () => {
 
               const a = row.article;
               const pct = getArticleProgressPct(a);
+              const lateToStart = isArticleLateToStart(a, situationDate);
               return (
                 <div
                   key={a.id}
@@ -415,15 +425,23 @@ export const GanttPage: React.FC = () => {
                   }`}
                 >
                   <div className="min-w-0 flex items-center gap-1.5">
-                    <span className="font-mono-num font-bold text-slate-500 dark:text-slate-400 shrink-0">
+                    <span className="font-mono-num font-bold text-slate-700 dark:text-slate-300 shrink-0">
                       {a.prixNo}
                     </span>
                     <span className="truncate text-slate-800 dark:text-slate-200">
                       {lang === 'ar' ? a.designationAr : a.designationFr}
                     </span>
+                    {lateToStart && (
+                      <span
+                        title={t.statuses.to_start}
+                        className="px-1.5 py-0.5 rounded bg-orange-100 dark:bg-orange-950/60 text-orange-800 dark:text-orange-300 text-xs font-semibold shrink-0"
+                      >
+                        {t.statuses.to_start}
+                      </span>
+                    )}
                   </div>
                   <div className="flex items-center gap-1 shrink-0">
-                    <span className="font-mono-num text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                    <span className="font-mono-num text-xs font-semibold text-slate-800 dark:text-slate-200">
                       {formatMoroccanNumber(pct, 0)}%
                     </span>
                     <button
@@ -456,7 +474,7 @@ export const GanttPage: React.FC = () => {
                 <div
                   key={i}
                   style={{ left: tk.left, width: tk.width }}
-                  className="absolute top-0 bottom-0 border-r border-slate-200 dark:border-slate-700/70 px-1.5 flex items-center text-[10px] font-mono-num font-semibold text-slate-600 dark:text-slate-300 truncate"
+                  className="absolute top-0 bottom-0 border-r border-slate-200 dark:border-slate-700/70 px-1.5 flex items-center text-xs font-mono-num font-semibold text-slate-700 dark:text-slate-200 truncate"
                 >
                   {tk.label}
                 </div>
@@ -479,14 +497,14 @@ export const GanttPage: React.FC = () => {
                 />
               ))}
 
-              {/* Today Red Vertical Line */}
+              {/* Reference Date / Today Red Vertical Line */}
               {todayX >= 0 && todayX <= timelineWidth && (
                 <div
                   style={{ left: todayX }}
                   className="absolute top-0 bottom-0 w-0.5 bg-red-600 z-20 pointer-events-none"
                 >
-                  <span className="absolute -top-5 -translate-x-1/2 px-1.5 py-0.5 rounded bg-red-600 text-white text-[9px] font-bold">
-                    {t.app.today}
+                  <span className="absolute -top-5 -translate-x-1/2 px-1.5 py-0.5 rounded bg-red-600 text-white text-xs font-bold whitespace-nowrap">
+                    {situationDate === today ? t.app.today : formatDateDMY(situationDate)}
                   </span>
                 </div>
               )}
@@ -559,7 +577,7 @@ export const GanttPage: React.FC = () => {
                 const a = row.article;
                 const { left, width } = getBarBounds(a.plannedStart, a.plannedEnd);
                 const pct = Math.min(100, Math.max(0, getArticleProgressPct(a)));
-                const st = getArticleStatus(a, today);
+                const st = getArticleStatus(a, situationDate, delayThresholdPct);
                 const barColor = statusColorMap[st] || '#2563eb';
 
                 return (
@@ -596,7 +614,7 @@ export const GanttPage: React.FC = () => {
                             marginLeft: isRTL ? 'auto' : 0,
                           }}
                         />
-                        <span className="absolute inset-0 flex items-center justify-center text-[10px] font-mono-num font-bold text-slate-900 dark:text-white mix-blend-normal drop-shadow-xs">
+                        <span className="absolute inset-0 flex items-center justify-center text-xs font-mono-num font-bold text-slate-900 dark:text-white mix-blend-normal drop-shadow-xs">
                           {formatMoroccanNumber(pct, 0)}%
                         </span>
                       </div>
@@ -635,21 +653,28 @@ export const GanttPage: React.FC = () => {
               ? hoveredInfo.article.designationAr
               : hoveredInfo.article.designationFr}
           </div>
-          <div className="flex justify-between text-slate-500 dark:text-slate-400 font-mono-num">
+          <div className="flex justify-between text-slate-700 dark:text-slate-300 font-mono-num">
             <span>{t.bordereau.plannedDates}:</span>
             <span>
               {formatDateDMY(hoveredInfo.article.plannedStart)} →{' '}
               {formatDateDMY(hoveredInfo.article.plannedEnd)}
             </span>
           </div>
-          <div className="flex justify-between text-slate-600 dark:text-slate-300 font-mono-num">
+          <div className="flex justify-between text-slate-700 dark:text-slate-200 font-mono-num">
             <span>{t.bordereau.pctRealized}:</span>
             <strong>{formatMoroccanNumber(getArticleProgressPct(hoveredInfo.article), 1)}%</strong>
           </div>
-          <div className="flex justify-between text-slate-600 dark:text-slate-300 font-mono-num">
+          <div className="flex justify-between text-slate-700 dark:text-slate-200 font-mono-num">
             <span>{t.bordereau.amountMarket}:</span>
             <strong>{formatCurrencyDH(getArticleMarketAmount(hoveredInfo.article), 0)}</strong>
           </div>
+          {isArticleLateToStart(hoveredInfo.article, situationDate) && (
+            <div className="pt-1">
+              <span className="inline-block px-2 py-0.5 rounded bg-orange-100 dark:bg-orange-950/60 text-orange-800 dark:text-orange-300 text-xs font-semibold">
+                {t.statuses.to_start}
+              </span>
+            </div>
+          )}
         </div>
       )}
 

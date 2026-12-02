@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Camera,
   Kanban,
@@ -19,6 +19,8 @@ export const NonConformitesPage: React.FC = () => {
   const {
     state,
     globalSearch,
+    navigationTarget,
+    clearNavigationTarget,
     addNonConformity,
     updateNonConformity,
     deleteNonConformity,
@@ -27,8 +29,20 @@ export const NonConformitesPage: React.FC = () => {
   const { lang, t } = useI18n();
 
   const [viewMode, setViewMode] = useState<'kanban' | 'table'>('kanban');
+  const [statusFilter, setStatusFilter] = useState<'all' | 'open' | NCStatus>('all');
   const [showModal, setShowModal] = useState(false);
   const [editingNC, setEditingNC] = useState<NonConformity | null>(null);
+
+  useEffect(() => {
+    if (!navigationTarget || navigationTarget.tab !== 'nc') return;
+    if (navigationTarget.ncFilter) {
+      setStatusFilter(navigationTarget.ncFilter);
+      if (navigationTarget.ncFilter === 'open') {
+        setViewMode('table');
+      }
+    }
+    clearNavigationTarget();
+  }, [navigationTarget, clearNavigationTarget]);
 
   const [form, setForm] = useState({
     code: '',
@@ -50,11 +64,18 @@ export const NonConformitesPage: React.FC = () => {
 
   const filtered = useMemo(() => {
     const q = globalSearch.trim().toLowerCase();
-    if (!q) return state.nonConformities;
-    return state.nonConformities.filter((n) =>
-      `${n.code} ${n.title} ${n.location} ${n.responsible}`.toLowerCase().includes(q)
-    );
-  }, [state.nonConformities, globalSearch]);
+    return state.nonConformities.filter((n) => {
+      if (statusFilter === 'open' && n.status === 'levee') return false;
+      if (statusFilter !== 'all' && statusFilter !== 'open' && n.status !== statusFilter) {
+        return false;
+      }
+      if (q) {
+        const match = `${n.code} ${n.title} ${n.location} ${n.responsible}`.toLowerCase().includes(q);
+        if (!match) return false;
+      }
+      return true;
+    });
+  }, [state.nonConformities, globalSearch, statusFilter]);
 
   const handlePhoto = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -145,29 +166,56 @@ export const NonConformitesPage: React.FC = () => {
     <div className="space-y-4 animate-page-in">
       {/* Top Bar */}
       <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 flex flex-wrap items-center justify-between gap-3">
-        <div className="inline-flex items-center gap-1 p-1 rounded-xl bg-slate-100 dark:bg-slate-800">
-          <button
-            onClick={() => setViewMode('kanban')}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg ${
-              viewMode === 'kanban'
-                ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-xs'
-                : 'text-slate-600 dark:text-slate-400'
-            }`}
-          >
-            <Kanban className="h-3.5 w-3.5" />
-            <span>{t.nc.kanbanView}</span>
-          </button>
-          <button
-            onClick={() => setViewMode('table')}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg ${
-              viewMode === 'table'
-                ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-xs'
-                : 'text-slate-600 dark:text-slate-400'
-            }`}
-          >
-            <Table2 className="h-3.5 w-3.5" />
-            <span>{t.nc.tableView}</span>
-          </button>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <div className="inline-flex items-center gap-1 p-1 rounded-xl bg-slate-100 dark:bg-slate-800">
+            <button
+              onClick={() => setViewMode('kanban')}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg ${
+                viewMode === 'kanban'
+                  ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-xs'
+                  : 'text-slate-700 dark:text-slate-300'
+              }`}
+            >
+              <Kanban className="h-3.5 w-3.5" />
+              <span>{t.nc.kanbanView}</span>
+            </button>
+            <button
+              onClick={() => setViewMode('table')}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg ${
+                viewMode === 'table'
+                  ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-xs'
+                  : 'text-slate-700 dark:text-slate-300'
+              }`}
+            >
+              <Table2 className="h-3.5 w-3.5" />
+              <span>{t.nc.tableView}</span>
+            </button>
+          </div>
+
+          <div className="inline-flex items-center gap-1 p-1 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs">
+            <button
+              type="button"
+              onClick={() => setStatusFilter('all')}
+              className={`px-3 py-1.5 font-semibold rounded-lg transition-colors ${
+                statusFilter === 'all'
+                  ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-xs'
+                  : 'text-slate-700 dark:text-slate-300'
+              }`}
+            >
+              {t.app.all}
+            </button>
+            <button
+              type="button"
+              onClick={() => setStatusFilter('open')}
+              className={`px-3 py-1.5 font-semibold rounded-lg transition-colors ${
+                statusFilter === 'open'
+                  ? 'bg-red-600 text-white shadow-xs'
+                  : 'text-slate-700 dark:text-slate-300'
+              }`}
+            >
+              {t.nc.openOnly}
+            </button>
+          </div>
         </div>
 
         <button
@@ -181,113 +229,115 @@ export const NonConformitesPage: React.FC = () => {
 
       {viewMode === 'kanban' ? (
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-          {columns.map((col) => {
-            const items = filtered.filter((n) => n.status === col.status);
-            return (
-              <div
-                key={col.status}
-                className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-100/60 dark:bg-slate-900/60 p-3.5 space-y-3"
-              >
-                <div className="flex items-center justify-between px-1">
-                  <span className="text-xs font-bold text-slate-800 dark:text-slate-200">
-                    {col.label}
-                  </span>
-                  <span className="text-xs font-mono-num font-bold text-slate-500">
-                    {items.length}
-                  </span>
-                </div>
+          {columns
+            .filter((col) => !(statusFilter === 'open' && col.status === 'levee'))
+            .map((col) => {
+              const items = filtered.filter((n) => n.status === col.status);
+              return (
+                <div
+                  key={col.status}
+                  className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-100/60 dark:bg-slate-900/60 p-3.5 space-y-3"
+                >
+                  <div className="flex items-center justify-between px-1">
+                    <span className="text-xs font-bold text-slate-900 dark:text-slate-100">
+                      {col.label}
+                    </span>
+                    <span className="text-xs font-mono-num font-bold text-slate-800 dark:text-slate-200">
+                      {items.length}
+                    </span>
+                  </div>
 
-                <div className="space-y-3">
-                  {items.map((item) => {
-                    const art = item.articleId ? articleMap.get(item.articleId) : undefined;
-                    return (
-                      <div
-                        key={item.id}
-                        className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-3.5 space-y-2.5 text-xs shadow-xs"
-                      >
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="font-mono-num font-bold text-slate-500">
-                            {item.code}
-                          </span>
-                          <StatusBadge status={item.severity} />
-                        </div>
+                  <div className="space-y-3">
+                    {items.map((item) => {
+                      const art = item.articleId ? articleMap.get(item.articleId) : undefined;
+                      return (
+                        <div
+                          key={item.id}
+                          className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-3.5 space-y-2.5 text-xs shadow-xs"
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-mono-num font-bold text-slate-800 dark:text-slate-200">
+                              {item.code}
+                            </span>
+                            <StatusBadge status={item.severity} />
+                          </div>
 
-                        <div className="font-bold text-slate-900 dark:text-slate-100 leading-snug">
-                          {item.title}
-                        </div>
+                          <div className="font-bold text-slate-900 dark:text-slate-100 leading-snug">
+                            {item.title}
+                          </div>
 
-                        {item.description && (
-                          <p className="text-slate-600 dark:text-slate-400 text-[11px] leading-relaxed">
-                            {item.description}
-                          </p>
-                        )}
-
-                        {item.photoDataUrl && (
-                          <img
-                            src={item.photoDataUrl}
-                            alt={item.code}
-                            className="h-28 w-full object-cover rounded-lg border border-slate-200 dark:border-slate-700"
-                          />
-                        )}
-
-                        <div className="text-[11px] text-slate-500 space-y-0.5 pt-1 border-t border-slate-100 dark:border-slate-800">
-                          <div>{item.location}</div>
-                          {art && (
-                            <div className="text-sky-700 dark:text-sky-400 font-medium truncate">
-                              {art.prixNo} · {lang === 'ar' ? art.designationAr : art.designationFr}
-                            </div>
+                          {item.description && (
+                            <p className="text-slate-700 dark:text-slate-300 text-xs leading-relaxed">
+                              {item.description}
+                            </p>
                           )}
-                          <div className="flex justify-between font-mono-num pt-1">
-                            <span>{item.responsible}</span>
-                            <span>{formatDateDMY(item.dueDate)}</span>
+
+                          {item.photoDataUrl && (
+                            <img
+                              src={item.photoDataUrl}
+                              alt={item.code}
+                              className="h-28 w-full object-cover rounded-lg border border-slate-200 dark:border-slate-700"
+                            />
+                          )}
+
+                          <div className="text-xs text-slate-700 dark:text-slate-300 space-y-0.5 pt-1 border-t border-slate-100 dark:border-slate-800">
+                            <div>{item.location}</div>
+                            {art && (
+                              <div className="text-sky-700 dark:text-sky-400 font-medium truncate">
+                                {art.prixNo} · {lang === 'ar' ? art.designationAr : art.designationFr}
+                              </div>
+                            )}
+                            <div className="flex justify-between font-mono-num pt-1 text-slate-800 dark:text-slate-200">
+                              <span>{item.responsible}</span>
+                              <span className="font-semibold">{formatDateDMY(item.dueDate)}</span>
+                            </div>
+                          </div>
+
+                          <div className="flex items-center justify-between gap-1.5 pt-1">
+                            <select
+                              value={item.status}
+                              onChange={(e) =>
+                                updateNonConformity(item.id, {
+                                  status: e.target.value as NCStatus,
+                                  closedDate:
+                                    e.target.value === 'levee' ? getTodayISO() : undefined,
+                                })
+                              }
+                              className="flex-1 px-2 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-semibold"
+                            >
+                              <option value="ouverte">{t.statuses.ouverte}</option>
+                              <option value="en_cours">{t.statuses.en_cours}</option>
+                              <option value="levee">{t.statuses.levee}</option>
+                            </select>
+                            <button
+                              type="button"
+                              onClick={() => openEditModal(item)}
+                              className="p-1.5 rounded-lg text-slate-500 hover:text-sky-600 hover:bg-sky-50 dark:hover:bg-sky-950/40"
+                              title={t.app.edit}
+                            >
+                              <Pencil className="h-3.5 w-3.5" />
+                            </button>
+                            <ConfirmDeleteButton
+                              onConfirm={() => {
+                                deleteNonConformity(item.id);
+                                addToast(t.app.deleted, 'info');
+                              }}
+                            />
                           </div>
                         </div>
-
-                        <div className="flex items-center justify-between gap-1.5 pt-1">
-                          <select
-                            value={item.status}
-                            onChange={(e) =>
-                              updateNonConformity(item.id, {
-                                status: e.target.value as NCStatus,
-                                closedDate:
-                                  e.target.value === 'levee' ? getTodayISO() : undefined,
-                              })
-                            }
-                            className="flex-1 px-2 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-[11px] font-semibold"
-                          >
-                            <option value="ouverte">{t.statuses.ouverte}</option>
-                            <option value="en_cours">{t.statuses.en_cours}</option>
-                            <option value="levee">{t.statuses.levee}</option>
-                          </select>
-                          <button
-                            type="button"
-                            onClick={() => openEditModal(item)}
-                            className="p-1.5 rounded-lg text-slate-400 hover:text-sky-600 hover:bg-sky-50 dark:hover:bg-sky-950/40"
-                            title={t.app.edit}
-                          >
-                            <Pencil className="h-3.5 w-3.5" />
-                          </button>
-                          <ConfirmDeleteButton
-                            onConfirm={() => {
-                              deleteNonConformity(item.id);
-                              addToast(t.app.deleted, 'info');
-                            }}
-                          />
-                        </div>
-                      </div>
-                    );
-                  })}
+                      );
+                    })}
+                  </div>
                 </div>
-              </div>
-            );
-          })}
+              );
+            })}
         </div>
       ) : (
         <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-start border-collapse text-xs">
               <thead>
-                <tr className="bg-slate-50 dark:bg-slate-800/70 border-b border-slate-200 dark:border-slate-800 text-[11px] font-bold text-slate-600 dark:text-slate-300">
+                <tr className="bg-slate-50 dark:bg-slate-800/70 border-b border-slate-200 dark:border-slate-800 text-xs font-bold text-slate-700 dark:text-slate-200">
                   <th className="p-3 text-start">Code</th>
                   <th className="p-3 text-start">{t.bordereau.designation}</th>
                   <th className="p-3 text-start">{t.app.location}</th>
